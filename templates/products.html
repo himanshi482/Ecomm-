@@ -1,0 +1,60 @@
+{% extends "base.html" %}
+{% block title %}All Products — ShopZy{% endblock %}
+
+{% block content %}
+<section class="section container">
+  <div class="section-head">
+    <h2>{{ category if category else 'All Products' }}{% if query %} — results for "{{ query }}"{% endif %}</h2>
+  </div>
+
+  <form method="get" style="display:flex;gap:12px;margin-bottom:24px;flex-wrap:wrap;">
+    <input type="text" name="q" value="{{ query or '' }}" placeholder="Search products..." style="flex:1;min-width:200px;padding:10px 14px;border:1.5px solid var(--border);border-radius:8px;">
+    <select name="category" onchange="this.form.submit()" style="padding:10px 14px;border:1.5px solid var(--border);border-radius:8px;">
+      <option value="">All Categories</option>
+      {% for cat in categories %}
+      <option value="{{ cat }}" {% if cat == category %}selected{% endif %}>{{ cat }}</option>
+      {% endfor %}
+    </select>
+    <select name="sort" onchange="this.form.submit()" style="padding:10px 14px;border:1.5px solid var(--border);border-radius:8px;">
+      <option value="">Sort: Newest First</option>
+      <option value="price_asc" {% if sort == 'price_asc' %}selected{% endif %}>Price: Low to High</option>
+      <option value="price_desc" {% if sort == 'price_desc' %}selected{% endif %}>Price: High to Low</option>
+      <option value="rating" {% if sort == 'rating' %}selected{% endif %}>Rating: High First</option>
+    </select>
+    <button type="submit" class="btn btn-primary">Search</button>
+  </form>
+
+  {% if category and deals %}
+  <div style="margin-bottom:32px;">
+    <h3 style="margin-bottom:14px;">🔥 Deals in {{ category }}</h3>
+    <div class="product-grid">
+      {% for p in deals %}
+        {% include "_product_card.html" %}
+      {% endfor %}
+    </div>
+  </div>
+  {% endif %}
+
+  {% if category and trending %}
+  <div style="margin-bottom:32px;">
+    <h3 style="margin-bottom:14px;">📈 Trending in {{ category }}</h3>
+    <div class="product-grid">
+      {% for p in trending %}
+        {% include "_product_card.html" %}
+      {% endfor %}
+    </div>
+  </div>
+  {% endif %}
+
+  {% if category %}<h3 style="margin-bottom:14px;">All {{ category }}</h3>{% endif %}
+  {% if products %}
+  <div class="product-grid">
+    {% for p in products %}
+      {% include "_product_card.html" %}
+    {% endfor %}
+  </div>
+  {% else %}
+  <p style="color:var(--slate);">No products found. Try a different search or category.</p>
+  {% endif %}
+</section>
+{% endblock %}

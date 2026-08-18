@@ -1,0 +1,100 @@
+{% extends "base.html" %}
+{% block title %}Checkout — ShopZy{% endblock %}
+
+{% block content %}
+<section class="section container" style="display:flex;gap:32px;flex-wrap:wrap;">
+  <div style="flex:2;min-width:320px;">
+    <div class="auth-card" style="max-width:none;">
+      <h1 style="font-size:1.4rem;">Delivery Details</h1>
+      <form method="POST" action="{{ url_for('checkout') }}" id="checkoutForm">
+        <div class="field">
+          <label>Full Name</label>
+          <input type="text" name="name" required>
+        </div>
+        <div class="field">
+          <label>Delivery Address</label>
+          <textarea name="address" rows="3" required style="width:100%;padding:12px 14px;border:1.5px solid var(--border);border-radius:8px;font-family:var(--font-body);"></textarea>
+        </div>
+
+        <div class="field">
+          <label>Payment Mode</label>
+          <div style="display:flex;flex-direction:column;gap:10px;margin-top:8px;">
+            <label class="radio-option"><input type="radio" name="payment_mode" value="UPI" checked> UPI</label>
+            <label class="radio-option"><input type="radio" name="payment_mode" value="Card"> Credit / Debit Card</label>
+            <label class="radio-option"><input type="radio" name="payment_mode" value="Net Banking"> Net Banking</label>
+            <label class="radio-option"><input type="radio" name="payment_mode" value="COD"> Cash on Delivery</label>
+          </div>
+        </div>
+
+        <div class="field">
+          <label>Coupon Code</label>
+          <div style="display:flex;gap:8px;">
+            <input type="text" name="coupon_code" id="couponInput" placeholder="e.g. WELCOME10">
+            <button type="button" class="btn btn-outline" onclick="checkCoupon()">Apply</button>
+          </div>
+          <div class="field-hint" id="couponResult"></div>
+        </div>
+
+        <button type="submit" class="btn btn-primary btn-block">Place Order</button>
+      </form>
+    </div>
+  </div>
+
+  <div style="flex:1;min-width:280px;">
+    <div class="auth-card" style="max-width:none;">
+      <h1 style="font-size:1.2rem;margin-bottom:16px;">Order Summary</h1>
+      {% for item in items %}
+      <div style="display:flex;justify-content:space-between;font-size:0.9rem;margin-bottom:10px;">
+        <span>{{ item.name }} × {{ item.quantity }}</span>
+        <span style="font-family:var(--font-mono);">₹{{ "%.0f"|format(item.price * item.quantity) }}</span>
+      </div>
+      {% endfor %}
+      <div style="border-top:1px solid var(--border);margin:14px 0;"></div>
+      <div style="display:flex;justify-content:space-between;font-size:0.9rem;margin-bottom:8px;">
+        <span>Subtotal</span><span style="font-family:var(--font-mono);" id="summarySubtotal">₹{{ "%.0f"|format(subtotal) }}</span>
+      </div>
+      <div style="display:flex;justify-content:space-between;font-size:0.9rem;margin-bottom:8px;" id="discountRow">
+        <span>Discount</span><span style="font-family:var(--font-mono);color:var(--green);" id="summaryDiscount">−₹0</span>
+      </div>
+      <div style="display:flex;justify-content:space-between;font-size:0.9rem;margin-bottom:8px;">
+        <span>Delivery</span><span style="font-family:var(--font-mono);">{% if delivery_charge == 0 %}Free{% else %}₹{{ delivery_charge }}{% endif %}</span>
+      </div>
+      <div style="border-top:1px solid var(--border);margin:14px 0;"></div>
+      <div style="display:flex;justify-content:space-between;font-weight:700;font-size:1.1rem;">
+        <span>Total</span><span style="font-family:var(--font-mono);" id="summaryTotal">₹{{ "%.0f"|format(subtotal + delivery_charge) }}</span>
+      </div>
+    </div>
+  </div>
+</section>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+document.getElementById('discountRow').style.display = 'none';
+const SUBTOTAL = {{ subtotal }};
+const DELIVERY = {{ delivery_charge }};
+
+function checkCoupon() {
+  const code = document.getElementById('couponInput').value;
+  fetch("{{ url_for('api_apply_coupon') }}", {
+    method: 'POST', headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({code: code})
+  }).then(r => r.json()).then(data => {
+    const el = document.getElementById('couponResult');
+    if (data.valid) {
+      el.style.color = 'var(--green)';
+      el.textContent = `${data.discount_percent}% discount applied`;
+      const discountAmount = SUBTOTAL * data.discount_percent / 100;
+      document.getElementById('discountRow').style.display = 'flex';
+      document.getElementById('summaryDiscount').textContent = `−₹${discountAmount.toFixed(0)}`;
+      document.getElementById('summaryTotal').textContent = `₹${(SUBTOTAL - discountAmount + DELIVERY).toFixed(0)}`;
+    } else {
+      el.style.color = 'var(--red)';
+      el.textContent = data.message;
+      document.getElementById('discountRow').style.display = 'none';
+      document.getElementById('summaryTotal').textContent = `₹${(SUBTOTAL + DELIVERY).toFixed(0)}`;
+    }
+  });
+}
+</script>
+{% endblock %}

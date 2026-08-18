@@ -1,0 +1,32 @@
+{% extends "base.html" %}
+{% block title %}Vendor Login — ShopZy{% endblock %}
+
+{% block content %}
+<div class="auth-wrap">
+  <div class="auth-card">
+    <h1>Vendor Login</h1>
+    <p class="sub">Manage your products and sales on ShopZy</p>
+
+    {% with messages = get_flashed_messages(with_categories=true) %}
+      {% for category, msg in messages %}
+        <div class="flash flash-{{ category }}">{{ msg }}</div>
+      {% endfor %}
+    {% endwith %}
+
+    <form method="POST" action="{{ url_for('vendor_login') }}">
+      <div class="field">
+        <label>Email</label>
+        <input type="email" name="email" required autofocus>
+      </div>
+      <div class="field">
+        <label>Password</label>
+        <input type="password" name="password" required>
+      </div>
+      <button type="submit" class="btn btn-primary btn-block">Login</button>
+    </form>
+
+    <div class="auth-alt">New seller? <a href="{{ url_for('vendor_signup') }}">Register as a vendor</a></div>
+    <div class="auth-alt">Not a vendor? <a href="{{ url_for('login') }}">Customer Login</a></div>
+  </div>
+</div>
+{% endblock %}

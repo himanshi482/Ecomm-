@@ -1,0 +1,111 @@
+{% extends "base.html" %}
+{% block title %}ShopZy — Stay Ahead With Latest Gadgets{% endblock %}
+
+{% block content %}
+<section class="hero-slider" id="heroSlider">
+  <div class="slide active" style="background: linear-gradient(120deg, #0F1729 0%, #1B2440 100%);">
+    <div class="container slide-content">
+      <div class="hero-text">
+        <div class="eyebrow">New Season Arrivals</div>
+        <h1>Stay Ahead With<br>Latest Gadgets</h1>
+        <p>Discover the newest electronics, audio gear and accessories — handpicked and delivered fast.</p>
+        <a href="{{ url_for('products') }}" class="btn btn-amber">Shop Now</a>
+      </div>
+      <div class="hero-image">
+        <img src="{{ url_for('static', filename='images/headphones.png') }}" alt="Featured headphones" onerror="this.style.display='none'">
+      </div>
+    </div>
+  </div>
+
+  <div class="slide" style="background: linear-gradient(120deg, #3730A3 0%, #4338CA 100%);">
+    <div class="container slide-content">
+      <div class="hero-text">
+        <div class="eyebrow">Limited Time</div>
+        <h1>Flat 20% Off<br>on Best Sellers</h1>
+        <p>Use code <strong>TECH20</strong> at checkout on our most-loved gadgets and accessories.</p>
+        <a href="{{ url_for('products') }}" class="btn btn-amber">Grab the Deal</a>
+      </div>
+      <div class="hero-image">
+        <img src="{{ url_for('static', filename='images/laptop.png') }}" alt="Deal of the day" onerror="this.style.display='none'">
+      </div>
+    </div>
+  </div>
+
+  <div class="slide" style="background: linear-gradient(120deg, #7C2D12 0%, #B45309 100%);">
+    <div class="container slide-content">
+      <div class="hero-text">
+        <div class="eyebrow">Just Landed</div>
+        <h1>Power Up With<br>Smart Wearables</h1>
+        <p>Fitness bands, smartwatches and earbuds built for everyday performance.</p>
+        <a href="{{ url_for('products') }}?category=Accessories" class="btn btn-amber">Explore Wearables</a>
+      </div>
+      <div class="hero-image">
+        <img src="{{ url_for('static', filename='images/smartwatch.png') }}" alt="Wearables" onerror="this.style.display='none'">
+      </div>
+    </div>
+  </div>
+
+  <button type="button" class="slider-arrow slider-prev" onclick="moveSlide(-1)">‹</button>
+  <button type="button" class="slider-arrow slider-next" onclick="moveSlide(1)">›</button>
+  <div class="slider-dots" id="sliderDots">
+    <span class="dot active" onclick="goToSlide(0)"></span>
+    <span class="dot" onclick="goToSlide(1)"></span>
+    <span class="dot" onclick="goToSlide(2)"></span>
+  </div>
+</section>
+
+<section class="category-strip container">
+  <h2>Shop by Category</h2>
+  <div class="category-grid">
+    {% set cat_images = {'Audio': 'cat-audio.jpg', 'Electronics': 'cat-electronics.jpg', 'Accessories': 'cat-accessories.jpg', 'Laptops': 'cat-laptops.jpg', 'Furniture': 'cat-furniture.jpg', 'Fashion': 'cat-fashion.jpg', 'Home': 'cat-home.jpg'} %}
+    {% for cat in categories %}
+    <a href="{{ url_for('products') }}?category={{ cat }}" class="category-card">
+      <div class="category-icon-circle">
+        <img src="{{ url_for('static', filename='images/' ~ cat_images.get(cat, 'placeholder.jpg')) }}" alt="{{ cat }}" onerror="this.parentElement.innerHTML='🛍️'">
+      </div>
+      <div style="font-size:0.85rem;font-weight:600;">{{ cat }}</div>
+    </a>
+    {% endfor %}
+  </div>
+</section>
+
+<section class="section container">
+  <div class="section-head">
+    <h2>Best Sellers</h2>
+    <a href="{{ url_for('products') }}" class="view-all">View All →</a>
+  </div>
+  <div class="product-grid reveal-group">
+    {% for p in bestsellers %}
+      {% include "_product_card.html" %}
+    {% endfor %}
+  </div>
+</section>
+
+<section class="section container">
+  <div class="section-head">
+    <h2>Recently Added</h2>
+    <a href="{{ url_for('products') }}" class="view-all">View All →</a>
+  </div>
+  <div class="product-grid reveal-group">
+    {% for p in new_arrivals %}
+      {% include "_product_card.html" %}
+    {% endfor %}
+  </div>
+</section>
+{% if recently_viewed %}
+<section class="section container">
+  <div class="section-head">
+    <h2>Recently Viewed</h2>
+  </div>
+  <div class="product-grid reveal-group">
+    {% for p in recently_viewed %}
+      {% include "_product_card.html" %}
+    {% endfor %}
+  </div>
+</section>
+{% endif %}
+{% endblock %}
+
+{% block extra_scripts %}
+<script>initHeroSlider(); initScrollReveal();</script>
+{% endblock %}

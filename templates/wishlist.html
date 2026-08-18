@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% block title %}Wishlist — ShopZy{% endblock %}
+
+{% block content %}
+<section class="section container">
+  <h2 style="margin-bottom:24px;">Your Wishlist</h2>
+  {% if products %}
+  <div class="product-grid">
+    {% for p in products %}
+      {% include "_product_card.html" %}
+    {% endfor %}
+  </div>
+  {% else %}
+  <p style="color:var(--slate);">Your wishlist is empty. <a href="{{ url_for('products') }}" style="color:var(--indigo);">Browse products →</a></p>
+  {% endif %}
+</section>
+{% endblock %}

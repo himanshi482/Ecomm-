@@ -1,0 +1,53 @@
+{% extends "base.html" %}
+{% block title %}Manage Vendors — Admin{% endblock %}
+
+{% block content %}
+<section class="section container">
+  <div class="section-head">
+    <h2>Manage Vendors</h2>
+  </div>
+
+  {% if vendors %}
+  <div style="overflow-x:auto;">
+  <table style="width:100%;border-collapse:collapse;background:var(--white);border:1px solid var(--border);border-radius:var(--radius);overflow:hidden;">
+    <thead>
+      <tr style="background:var(--paper);text-align:left;">
+        <th style="padding:12px 16px;font-size:0.8rem;">Business</th>
+        <th style="padding:12px 16px;font-size:0.8rem;">Email</th>
+        <th style="padding:12px 16px;font-size:0.8rem;">Phone</th>
+        <th style="padding:12px 16px;font-size:0.8rem;">Status</th>
+        <th style="padding:12px 16px;font-size:0.8rem;">Actions</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for v in vendors %}
+      <tr style="border-top:1px solid var(--border);">
+        <td style="padding:12px 16px;font-size:0.88rem;">{{ v.business_name }}</td>
+        <td style="padding:12px 16px;font-size:0.88rem;">{{ v.email }}</td>
+        <td style="padding:12px 16px;font-size:0.88rem;">{{ v.phone or '-' }}</td>
+        <td style="padding:12px 16px;font-size:0.88rem;">
+          {% if v.is_approved %}<span class="stock-tag" style="color:var(--green);">Approved</span>
+          {% else %}<span class="stock-tag" style="color:var(--red);">Pending</span>{% endif %}
+        </td>
+        <td style="padding:12px 16px;display:flex;gap:8px;">
+          {% if not v.is_approved %}
+          <form method="POST" action="{{ url_for('admin_approve_vendor', vendor_id=v.id) }}">
+            <button type="submit" class="btn btn-primary" style="padding:6px 14px;font-size:0.8rem;">Approve</button>
+          </form>
+          <form method="POST" action="{{ url_for('admin_reject_vendor', vendor_id=v.id) }}" onsubmit="return confirm('Reject and remove this vendor?');">
+            <button type="submit" class="btn" style="padding:6px 14px;font-size:0.8rem;background:#FEF2F2;color:var(--red);">Reject</button>
+          </form>
+          {% else %}
+          <span style="color:var(--slate);font-size:0.85rem;">—</span>
+          {% endif %}
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  {% else %}
+  <p style="color:var(--slate);">No vendor registrations yet.</p>
+  {% endif %}
+</section>
+{% endblock %}

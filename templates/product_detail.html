@@ -1,0 +1,122 @@
+{% extends "base.html" %}
+{% block title %}{{ product.name }} — ShopZy{% endblock %}
+
+{% block content %}
+<section class="section container" style="display:flex;gap:40px;flex-wrap:wrap;">
+  <div style="flex:1;min-width:300px;">
+    <div class="product-thumb" id="mainImageBox" style="border-radius:var(--radius);border:1px solid var(--border);">
+      <img id="mainProductImage" src="{{ gallery[0] }}" alt="{{ product.name }}" onerror="this.src='https://via.placeholder.com/500x500?text=ShopZy'">
+    </div>
+    {% if gallery|length > 1 %}
+    <div style="display:flex;gap:10px;margin-top:12px;flex-wrap:wrap;">
+      {% for img in gallery %}
+      <div class="thumb-option {% if loop.first %}active{% endif %}" onclick="switchMainImage('{{ img }}', this)" style="width:64px;height:64px;border-radius:8px;overflow:hidden;border:2px solid {% if loop.first %}var(--indigo){% else %}var(--border){% endif %};cursor:pointer;">
+        <img src="{{ img }}" style="width:100%;height:100%;object-fit:cover;" onerror="this.src='https://via.placeholder.com/64x64?text=TM'">
+      </div>
+      {% endfor %}
+    </div>
+    {% endif %}
+  </div>
+  <div style="flex:1;min-width:300px;">
+    <div class="cat">{{ product.category }}</div>
+    <h1 style="font-size:1.7rem;margin:8px 0;">{{ product.name }}</h1>
+    <div class="rating"><span class="stars">★★★★★</span> {{ product.rating }} ({{ product.rating_count }} reviews)</div>
+    {% if vendor %}
+    <div style="color:var(--slate);font-size:0.85rem;margin-top:4px;">Sold by <strong>{{ vendor.business_name }}</strong></div>
+    {% endif %}
+    <div class="price-row" style="margin:16px 0;">
+      <span class="price" style="font-size:1.6rem;">₹{{ "%.0f"|format(product.price) }}</span>
+      {% if product.mrp and product.mrp > product.price %}<span class="mrp">₹{{ "%.0f"|format(product.mrp) }}</span>{% endif %}
+    </div>
+    <p style="color:var(--slate);margin-bottom:20px;">{{ product.description }}</p>
+
+    {% if features %}
+    <div style="margin-bottom:20px;">
+      <h3 style="font-size:1rem;margin-bottom:10px;">Highlights</h3>
+      <ul style="display:flex;flex-direction:column;gap:8px;">
+        {% for f in features %}
+        <li style="display:flex;align-items:start;gap:8px;font-size:0.9rem;color:var(--ink);">
+          <span style="color:var(--green);font-weight:700;">✓</span> {{ f }}
+        </li>
+        {% endfor %}
+      </ul>
+    </div>
+    {% endif %}
+
+    {% if product.stock <= 15 %}<div class="stock-tag" style="margin-bottom:14px;">Only {{ product.stock }} left in stock!</div>{% endif %}
+    <div style="display:flex;gap:12px;">
+      <button type="button" class="btn btn-primary" onclick="addToCart({{ product.id }})">Add to Cart</button>
+      <button type="button" class="btn btn-outline wishlist-detail-btn {% if product.id in wishlist_ids %}active{% endif %}" onclick="toggleWishlist({{ product.id }}, this)">{% if product.id in wishlist_ids %}♥ In Wishlist{% else %}♡ Wishlist{% endif %}</button>
+    </div>
+  </div>
+</section>
+
+<section class="section container" style="max-width:800px;">
+  <h2 style="font-size:1.3rem;margin-bottom:20px;">Ratings & Reviews</h2>
+
+  {% if session.get('user_id') %}
+  <div class="auth-card" style="max-width:none;margin-bottom:24px;">
+    <h3 style="font-size:1rem;margin-bottom:14px;">Write a review</h3>
+    <form method="POST" action="{{ url_for('add_review', product_id=product.id) }}">
+      <div class="field">
+        <label>Your Rating</label>
+        <select name="rating" required style="width:auto;padding:10px 14px;border:1.5px solid var(--border);border-radius:8px;">
+          <option value="5">★★★★★ (5) Excellent</option>
+          <option value="4">★★★★ (4) Good</option>
+          <option value="3">★★★ (3) Average</option>
+          <option value="2">★★ (2) Poor</option>
+          <option value="1">★ (1) Bad</option>
+        </select>
+      </div>
+      <div class="field">
+        <label>Your Review (optional)</label>
+        <textarea name="comment" rows="3" style="width:100%;padding:12px 14px;border:1.5px solid var(--border);border-radius:8px;font-family:var(--font-body);"></textarea>
+      </div>
+      <button type="submit" class="btn btn-primary">Submit Review</button>
+    </form>
+  </div>
+  {% else %}
+  <p style="color:var(--slate);margin-bottom:24px;"><a href="{{ url_for('login') }}" style="color:var(--indigo);">Login</a> to write a review.</p>
+  {% endif %}
+
+  {% if reviews %}
+  <div style="display:flex;flex-direction:column;gap:16px;">
+    {% for r in reviews %}
+    <div style="border-bottom:1px solid var(--border);padding-bottom:16px;">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
+        <strong style="font-size:0.9rem;">{{ r.username }}</strong>
+        <span class="stars">{{ '★' * r.rating }}{{ '☆' * (5 - r.rating) }}</span>
+      </div>
+      {% if r.comment %}<p style="color:var(--slate);font-size:0.9rem;">{{ r.comment }}</p>{% endif %}
+    </div>
+    {% endfor %}
+  </div>
+  {% else %}
+  <p style="color:var(--slate);">No reviews yet — be the first to review this product!</p>
+  {% endif %}
+</section>
+
+{% if related %}
+<section class="section container">
+  <div class="section-head">
+    <h2>You May Also Like</h2>
+  </div>
+  <div class="product-grid reveal-group">
+    {% for p in related %}
+      {% include "_product_card.html" %}
+    {% endfor %}
+  </div>
+</section>
+{% endif %}
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+function switchMainImage(url, thumbEl) {
+  document.getElementById('mainProductImage').src = url;
+  document.querySelectorAll('.thumb-option').forEach(t => t.style.borderColor = 'var(--border)');
+  thumbEl.style.borderColor = 'var(--indigo)';
+}
+initScrollReveal();
+</script>
+{% endblock %}

@@ -1,0 +1,38 @@
+{% extends "base.html" %}
+{% block title %}My Sales — Vendor{% endblock %}
+
+{% block content %}
+<section class="section container">
+  <h2 style="margin-bottom:20px;">My Sales</h2>
+  {% if rows %}
+  <div style="overflow-x:auto;">
+  <table style="width:100%;border-collapse:collapse;background:var(--white);border:1px solid var(--border);border-radius:var(--radius);overflow:hidden;">
+    <thead>
+      <tr style="background:var(--paper);text-align:left;">
+        <th style="padding:12px 16px;font-size:0.8rem;">Order #</th>
+        <th style="padding:12px 16px;font-size:0.8rem;">Product</th>
+        <th style="padding:12px 16px;font-size:0.8rem;">Qty</th>
+        <th style="padding:12px 16px;font-size:0.8rem;">Price</th>
+        <th style="padding:12px 16px;font-size:0.8rem;">Status</th>
+        <th style="padding:12px 16px;font-size:0.8rem;">Date</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for r in rows %}
+      <tr style="border-top:1px solid var(--border);">
+        <td style="padding:12px 16px;font-size:0.88rem;">#{{ r.id }}</td>
+        <td style="padding:12px 16px;font-size:0.88rem;">{{ r.product_name }}</td>
+        <td style="padding:12px 16px;font-size:0.88rem;">{{ r.quantity }}</td>
+        <td style="padding:12px 16px;font-family:var(--font-mono);font-size:0.88rem;">₹{{ "%.0f"|format(r.price) }}</td>
+        <td style="padding:12px 16px;font-size:0.88rem;">{{ r.status }}</td>
+        <td style="padding:12px 16px;font-size:0.85rem;color:var(--slate);">{{ r.order_date }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  {% else %}
+  <p style="color:var(--slate);">No sales yet.</p>
+  {% endif %}
+</section>
+{% endblock %}

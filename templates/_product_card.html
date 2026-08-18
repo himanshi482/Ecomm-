@@ -1,0 +1,23 @@
+<div class="product-card">
+  {% if p.mrp and p.mrp > p.price %}
+  <div class="product-badge">{{ ((1 - (p.price / p.mrp)) * 100) | round | int }}% OFF</div>
+  {% endif %}
+  <button type="button" class="wishlist-btn {% if p.id in wishlist_ids %}active{% endif %}" onclick="toggleWishlist({{ p.id }}, this)">{% if p.id in wishlist_ids %}♥{% else %}♡{% endif %}</button>
+  <button type="button" class="quickview-btn" onclick="openQuickView({{ p.id }})" title="Quick View">👁</button>
+  <a href="{{ url_for('product_detail', product_id=p.id) }}">
+    <div class="product-thumb">
+      <img src="{{ p.image_url.split('|')[0].strip() if p.image_url else '' }}" alt="{{ p.name }}" onerror="this.src='https://via.placeholder.com/300x300?text=ShopZy'">
+    </div>
+  </a>
+  <div class="product-info">
+    <div class="cat">{{ p.category }}</div>
+    <h3><a href="{{ url_for('product_detail', product_id=p.id) }}">{{ p.name }}</a></h3>
+    <div class="rating"><span class="stars">★★★★★</span> {{ p.rating }} ({{ p.rating_count }})</div>
+    <div class="price-row">
+      <span class="price">₹{{ "%.0f"|format(p.price) }}</span>
+      {% if p.mrp and p.mrp > p.price %}<span class="mrp">₹{{ "%.0f"|format(p.mrp) }}</span>{% endif %}
+    </div>
+    {% if p.stock <= 15 %}<div class="stock-tag">Only {{ p.stock }} left!</div>{% endif %}
+    <button type="button" class="add-cart-btn" onclick="addToCart({{ p.id }})">Add to Cart</button>
+  </div>
+</div>

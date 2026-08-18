@@ -1,0 +1,55 @@
+{% extends "base.html" %}
+{% block title %}Manage Orders — Admin{% endblock %}
+
+{% block content %}
+<section class="section container">
+  <h2 style="margin-bottom:20px;">Manage Orders</h2>
+  <div style="overflow-x:auto;">
+  <table style="width:100%;border-collapse:collapse;background:var(--white);border:1px solid var(--border);border-radius:var(--radius);overflow:hidden;">
+    <thead>
+      <tr style="background:var(--paper);text-align:left;">
+        <th style="padding:12px 16px;font-size:0.8rem;">Order</th>
+        <th style="padding:12px 16px;font-size:0.8rem;">Customer</th>
+        <th style="padding:12px 16px;font-size:0.8rem;">Total</th>
+        <th style="padding:12px 16px;font-size:0.8rem;">Payment</th>
+        <th style="padding:12px 16px;font-size:0.8rem;">Est. Delivery</th>
+        <th style="padding:12px 16px;font-size:0.8rem;">Status</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for o in orders %}
+      <tr style="border-top:1px solid var(--border);">
+        <td style="padding:12px 16px;font-size:0.88rem;">#{{ o.id }}</td>
+        <td style="padding:12px 16px;font-size:0.88rem;">{{ o.username }}</td>
+        <td style="padding:12px 16px;font-family:var(--font-mono);font-size:0.88rem;">₹{{ "%.0f"|format(o.total_amount) }}</td>
+        <td style="padding:12px 16px;font-size:0.88rem;">{{ o.payment_mode }}</td>
+        <td style="padding:12px 16px;font-size:0.82rem;color:var(--slate);">{{ o.estimated_delivery.strftime('%d %b %Y') if o.estimated_delivery else '-' }}</td>
+        <td style="padding:12px 16px;">
+          {% if o.status == 'Return Requested' %}
+          <div style="font-size:0.78rem;color:var(--red);margin-bottom:6px;">Reason: {{ o.return_reason }}</div>
+          <div style="display:flex;gap:8px;">
+            <form method="POST" action="{{ url_for('admin_resolve_return', order_id=o.id) }}"><input type="hidden" name="decision" value="approve">
+              <button type="submit" class="btn btn-primary" style="padding:6px 12px;font-size:0.78rem;">Approve Return</button>
+            </form>
+            <form method="POST" action="{{ url_for('admin_resolve_return', order_id=o.id) }}"><input type="hidden" name="decision" value="reject">
+              <button type="submit" class="btn btn-outline" style="padding:6px 12px;font-size:0.78rem;">Reject</button>
+            </form>
+          </div>
+          {% else %}
+          <form method="POST" action="{{ url_for('admin_update_order_status', order_id=o.id) }}" style="display:flex;gap:8px;">
+            <select name="status" style="padding:6px 10px;border:1px solid var(--border);border-radius:6px;font-size:0.8rem;">
+              {% for s in ['Placed', 'Shipped', 'Delivered', 'Cancelled', 'Returned'] %}
+              <option value="{{ s }}" {% if s == o.status %}selected{% endif %}>{{ s }}</option>
+              {% endfor %}
+            </select>
+            <button type="submit" class="btn btn-outline" style="padding:6px 12px;font-size:0.78rem;">Update</button>
+          </form>
+          {% endif %}
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  </div>
+</section>
+{% endblock %}

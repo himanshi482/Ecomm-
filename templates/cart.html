@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% block title %}Your Cart — ShopZy{% endblock %}
+
+{% block content %}
+<section class="section container">
+  <h2 style="margin-bottom:24px;">Your Cart</h2>
+  <div id="cartPageContent">
+    <p style="color:var(--slate);">Loading your cart…</p>
+  </div>
+</section>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+loadFullCart();
+</script>
+{% endblock %}

@@ -1,0 +1,40 @@
+{% extends "base.html" %}
+{% block title %}Create Account — ShopZy{% endblock %}
+
+{% block content %}
+<div class="auth-wrap">
+  <div class="auth-card">
+    <h1>Create your account</h1>
+    <p class="sub">Join ShopZy for faster checkout and order tracking</p>
+
+    {% with messages = get_flashed_messages(with_categories=true) %}
+      {% for category, msg in messages %}
+        <div class="flash flash-{{ category }}">{{ msg }}</div>
+      {% endfor %}
+    {% endwith %}
+
+    <form method="POST" action="{{ url_for('signup') }}">
+      <div class="field">
+        <label>Full Name / Username</label>
+        <input type="text" name="username" required autofocus>
+      </div>
+      <div class="field">
+        <label>Email</label>
+        <input type="email" name="email" required>
+      </div>
+      <div class="field">
+        <label>Phone</label>
+        <input type="tel" name="phone" pattern="[0-9]{10}" placeholder="10-digit mobile number" required>
+      </div>
+      <div class="field">
+        <label>Password</label>
+        <input type="password" name="password" minlength="6" required>
+        <div class="field-hint">At least 6 characters</div>
+      </div>
+      <button type="submit" class="btn btn-primary btn-block">Create Account</button>
+    </form>
+
+    <div class="auth-alt">Already have an account? <a href="{{ url_for('login') }}">Login</a></div>
+  </div>
+</div>
+{% endblock %}

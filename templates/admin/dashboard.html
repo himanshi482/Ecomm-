@@ -1,0 +1,95 @@
+{% extends "base.html" %}
+{% block title %}Admin Dashboard — ShopZy{% endblock %}
+
+{% block content %}
+<section class="section container">
+  <h1 style="font-size:1.6rem;margin-bottom:6px;">Admin Dashboard</h1>
+  <p style="color:var(--slate);margin-bottom:24px;">Manage products, orders and customers.</p>
+
+  <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:16px;margin-bottom:32px;">
+    <div class="auth-card" style="max-width:none;padding:20px;">
+      <div style="color:var(--slate);font-size:0.85rem;">Products</div>
+      <div style="font-family:var(--font-mono);font-size:1.8rem;font-weight:700;">{{ product_count }}</div>
+    </div>
+    <div class="auth-card" style="max-width:none;padding:20px;">
+      <div style="color:var(--slate);font-size:0.85rem;">Orders</div>
+      <div style="font-family:var(--font-mono);font-size:1.8rem;font-weight:700;">{{ order_count }}</div>
+    </div>
+    <div class="auth-card" style="max-width:none;padding:20px;">
+      <div style="color:var(--slate);font-size:0.85rem;">Customers</div>
+      <div style="font-family:var(--font-mono);font-size:1.8rem;font-weight:700;">{{ user_count }}</div>
+    </div>
+    <div class="auth-card" style="max-width:none;padding:20px;">
+      <div style="color:var(--slate);font-size:0.85rem;">Total Revenue</div>
+      <div style="font-family:var(--font-mono);font-size:1.8rem;font-weight:700;">₹{{ "%.0f"|format(revenue) }}</div>
+    </div>
+  </div>
+
+  <div style="display:flex;gap:14px;flex-wrap:wrap;margin-bottom:32px;">
+    <a href="{{ url_for('admin_products') }}" class="btn btn-primary">Manage Products</a>
+    <a href="{{ url_for('admin_orders') }}" class="btn btn-outline">Manage Orders</a>
+    <a href="{{ url_for('admin_users') }}" class="btn btn-outline">View Customers</a>
+    <a href="{{ url_for('admin_vendors') }}" class="btn btn-outline">Manage Vendors</a>
+  </div>
+
+  <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:20px;">
+    <div class="auth-card" style="max-width:none;padding:20px;">
+      <h3 style="font-size:1rem;margin-bottom:14px;">Revenue — Last 7 Days</h3>
+      <div style="position:relative;height:220px;">
+        <canvas id="revenueChart"></canvas>
+      </div>
+    </div>
+    <div class="auth-card" style="max-width:none;padding:20px;">
+      <h3 style="font-size:1rem;margin-bottom:14px;">Top 5 Best-Selling Products</h3>
+      <div style="position:relative;height:220px;">
+        <canvas id="topProductsChart"></canvas>
+      </div>
+    </div>
+  </div>
+</section>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+function chartLoadFailed() {
+  ['revenueChart', 'topProductsChart'].forEach(id => {
+    const canvas = document.getElementById(id);
+    if (canvas) canvas.parentElement.innerHTML = '<p style="color:var(--slate);font-size:0.85rem;">Chart library could not load — check your internet connection.</p>';
+  });
+}
+
+function renderAdminCharts() {
+  if (typeof Chart === 'undefined') { chartLoadFailed(); return; }
+
+  new Chart(document.getElementById('revenueChart'), {
+    type: 'line',
+    data: {
+      labels: {{ chart_labels | tojson }},
+      datasets: [{
+        label: 'Revenue (₹)',
+        data: {{ chart_values | tojson }},
+        borderColor: '#4338CA', backgroundColor: 'rgba(67,56,202,0.12)',
+        tension: 0.35, fill: true, pointBackgroundColor: '#4338CA'
+      }]
+    },
+    options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: { y: { beginAtZero: true } } }
+  });
+
+  new Chart(document.getElementById('topProductsChart'), {
+    type: 'bar',
+    data: {
+      labels: {{ top_labels | tojson }},
+      datasets: [{
+        label: 'Units Sold',
+        data: {{ top_values | tojson }},
+        backgroundColor: '#F59E0B', borderRadius: 6
+      }]
+    },
+    options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } }, indexAxis: 'y', scales: { x: { beginAtZero: true } } }
+  });
+}
+</script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"
+        onerror="this.onerror=null; var s=document.createElement('script'); s.src='https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.4/chart.umd.min.js'; s.onload=renderAdminCharts; s.onerror=chartLoadFailed; document.head.appendChild(s);"
+        onload="renderAdminCharts()"></script>
+{% endblock %}

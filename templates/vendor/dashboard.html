@@ -1,0 +1,64 @@
+{% extends "base.html" %}
+{% block title %}Vendor Dashboard — {{ session.get('vendor_name') }}{% endblock %}
+
+{% block content %}
+<section class="section container">
+  <div class="section-head">
+    <h2>Welcome, {{ session.get('vendor_name') }}</h2>
+    <a href="{{ url_for('vendor_add_product') }}" class="btn btn-primary">+ Add Product</a>
+  </div>
+
+  <div style="display:flex;gap:16px;flex-wrap:wrap;margin-bottom:28px;">
+    <div class="auth-card" style="flex:1;min-width:160px;text-align:center;">
+      <div style="font-size:1.6rem;font-weight:800;">{{ products|length }}</div>
+      <div style="color:var(--slate);font-size:0.85rem;">My Products</div>
+    </div>
+    <div class="auth-card" style="flex:1;min-width:160px;text-align:center;">
+      <div style="font-size:1.6rem;font-weight:800;">{{ stats.units or 0 }}</div>
+      <div style="color:var(--slate);font-size:0.85rem;">Units Sold</div>
+    </div>
+    <div class="auth-card" style="flex:1;min-width:160px;text-align:center;">
+      <div style="font-size:1.6rem;font-weight:800;">₹{{ "%.0f"|format(stats.revenue or 0) }}</div>
+      <div style="color:var(--slate);font-size:0.85rem;">Total Revenue</div>
+    </div>
+    <div class="auth-card" style="flex:1;min-width:160px;text-align:center;">
+      <a href="{{ url_for('vendor_orders') }}" class="btn btn-outline" style="margin-top:8px;">View Sales</a>
+    </div>
+  </div>
+
+  <h3 style="margin-bottom:12px;">My Products</h3>
+  {% if products %}
+  <div style="overflow-x:auto;">
+  <table style="width:100%;border-collapse:collapse;background:var(--white);border:1px solid var(--border);border-radius:var(--radius);overflow:hidden;">
+    <thead>
+      <tr style="background:var(--paper);text-align:left;">
+        <th style="padding:12px 16px;font-size:0.8rem;">Name</th>
+        <th style="padding:12px 16px;font-size:0.8rem;">Category</th>
+        <th style="padding:12px 16px;font-size:0.8rem;">Price</th>
+        <th style="padding:12px 16px;font-size:0.8rem;">Stock</th>
+        <th style="padding:12px 16px;font-size:0.8rem;">Actions</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for p in products %}
+      <tr style="border-top:1px solid var(--border);">
+        <td style="padding:12px 16px;font-size:0.88rem;">{{ p.name }}</td>
+        <td style="padding:12px 16px;font-size:0.88rem;">{{ p.category }}</td>
+        <td style="padding:12px 16px;font-family:var(--font-mono);font-size:0.88rem;">₹{{ "%.0f"|format(p.price) }}</td>
+        <td style="padding:12px 16px;font-size:0.88rem;">{{ p.stock }}</td>
+        <td style="padding:12px 16px;display:flex;gap:8px;">
+          <a href="{{ url_for('vendor_edit_product', product_id=p.id) }}" class="btn btn-outline" style="padding:6px 14px;font-size:0.8rem;">Edit</a>
+          <form method="POST" action="{{ url_for('vendor_delete_product', product_id=p.id) }}" onsubmit="return confirm('Delete this product?');">
+            <button type="submit" class="btn" style="padding:6px 14px;font-size:0.8rem;background:#FEF2F2;color:var(--red);">Delete</button>
+          </form>
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  {% else %}
+  <p style="color:var(--slate);">You haven't listed any products yet.</p>
+  {% endif %}
+</section>
+{% endblock %}

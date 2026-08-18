@@ -1,0 +1,59 @@
+{% extends "base.html" %}
+{% block title %}My Orders — ShopZy{% endblock %}
+
+{% block content %}
+<section class="section container">
+  <h2 style="margin-bottom:24px;">My Orders</h2>
+  {% if orders %}
+  <div style="display:flex;flex-direction:column;gap:16px;">
+    {% for o in orders %}
+    <div style="background:var(--white);border:1px solid var(--border);border-radius:var(--radius);padding:18px 20px;">
+      <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;margin-bottom:12px;">
+        <div>
+          <strong>Order #{{ o.id }}</strong>
+          <div style="color:var(--slate);font-size:0.85rem;">Placed on {{ o.order_date }}</div>
+          {% if o.estimated_delivery and o.status not in ('Cancelled', 'Returned', 'Return Requested') %}
+          <div style="color:var(--indigo);font-size:0.85rem;font-weight:600;">Estimated delivery: {{ o.estimated_delivery.strftime('%d %b %Y') }}</div>
+          {% endif %}
+        </div>
+        <div style="font-family:var(--font-mono);font-weight:700;">₹{{ "%.0f"|format(o.total_amount) }}</div>
+        <a href="{{ url_for('download_invoice', order_id=o.id) }}" class="btn btn-outline" style="padding:6px 14px;font-size:0.8rem;">⬇ Invoice</a>
+      </div>
+
+      {% if o.timeline_index == -1 %}
+      <div class="stock-tag" style="color:var(--red);">{{ o.status }}</div>
+      {% if o.status == 'Return Requested' and o.return_reason %}
+      <div style="color:var(--slate);font-size:0.82rem;margin-top:4px;">Reason: {{ o.return_reason }}</div>
+      {% endif %}
+      {% else %}
+      <div class="order-timeline">
+        {% for step in timeline_steps %}
+        <div class="order-timeline-step {% if loop.index0 <= o.timeline_index %}done{% endif %} {% if loop.index0 == o.timeline_index %}current{% endif %}">
+          <div class="order-timeline-dot"></div>
+          <div class="order-timeline-label">{{ step }}</div>
+          {% if o.tracking.get(step) %}
+          <div style="font-size:0.72rem;color:var(--slate);margin-top:2px;">{{ o.tracking[step].strftime('%d %b, %I:%M %p') }}</div>
+          {% endif %}
+        </div>
+        {% if not loop.last %}<div class="order-timeline-line {% if loop.index0 < o.timeline_index %}done{% endif %}"></div>{% endif %}
+        {% endfor %}
+      </div>
+      {% endif %}
+
+      {% if o.can_return %}
+      <div style="margin-top:14px;border-top:1px solid var(--border);padding-top:14px;">
+        <button type="button" class="btn btn-outline" style="padding:6px 14px;font-size:0.8rem;" onclick="document.getElementById('returnForm{{ o.id }}').style.display='flex'; this.style.display='none';">Request Return</button>
+        <form id="returnForm{{ o.id }}" method="POST" action="{{ url_for('request_return', order_id=o.id) }}" style="display:none;gap:8px;margin-top:8px;flex-wrap:wrap;">
+          <input type="text" name="reason" placeholder="Reason for return" required style="flex:1;min-width:200px;padding:8px 12px;border:1.5px solid var(--border);border-radius:8px;">
+          <button type="submit" class="btn btn-primary" style="padding:6px 14px;font-size:0.8rem;">Submit</button>
+        </form>
+      </div>
+      {% endif %}
+    </div>
+    {% endfor %}
+  </div>
+  {% else %}
+  <p style="color:var(--slate);">No orders yet. <a href="{{ url_for('products') }}">Start shopping →</a></p>
+  {% endif %}
+</section>
+{% endblock %}
