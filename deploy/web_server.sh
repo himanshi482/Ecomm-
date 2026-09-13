@@ -5,7 +5,7 @@ set -Eeuo pipefail
 [[ ${EUID} -eq 0 ]] || { echo "Run with sudo." >&2; exit 1; }
 [[ -r /dev/tty ]] || { echo "An interactive terminal is required." >&2; exit 1; }
 SOURCE_DIR="${SOURCE_DIR:-$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)}"
-[[ -f "$SOURCE_DIR/techmspire.conf" && -d "$SOURCE_DIR/static" ]] || { echo "Run from a complete repository checkout." >&2; exit 1; }
+[[ -f "$SOURCE_DIR/techmspire.conf" && -f "$SOURCE_DIR/deploy/shopzy-canonical.conf" && -d "$SOURCE_DIR/static" ]] || { echo "Run from a complete repository checkout." >&2; exit 1; }
 
 read -r -p "Application EC2 PRIVATE IPv4 address or private DNS: " APP_HOST < /dev/tty
 read -r -p "Application port [8000]: " APP_PORT < /dev/tty
@@ -27,9 +27,10 @@ install -d -m 0755 /var/www/shopzy/static
 cp -a "$SOURCE_DIR/static/." /var/www/shopzy/static/
 sed -e "s/10\.0\.2\.10:8000/$APP_HOST:$APP_PORT/" \
     -e "s/server_name _;/server_name $DOMAIN;/" \
-    -e "s/listen 80;/listen 80 default_server;/" \
     "$SOURCE_DIR/techmspire.conf" > /etc/nginx/sites-available/shopzy.conf
+sed "s/__DOMAIN__/$DOMAIN/g" "$SOURCE_DIR/deploy/shopzy-canonical.conf" > /etc/nginx/sites-available/shopzy-canonical.conf
 ln -sfn /etc/nginx/sites-available/shopzy.conf /etc/nginx/sites-enabled/shopzy.conf
+ln -sfn /etc/nginx/sites-available/shopzy-canonical.conf /etc/nginx/sites-enabled/shopzy-canonical.conf
 if [[ -L /etc/nginx/sites-enabled/default ]]; then
     unlink /etc/nginx/sites-enabled/default
 elif [[ -f /etc/nginx/sites-enabled/default ]]; then
@@ -61,6 +62,8 @@ certbot --nginx --non-interactive --agree-tos --email "$CERT_EMAIL" --redirect -
 nginx -t
 systemctl reload nginx
 curl -fsS --max-time 20 "https://$DOMAIN/" > /dev/null
+canonical_location=$(curl -sSI --max-time 10 -H "Host: 127.0.0.1" http://127.0.0.1/login | tr -d '\r' | grep -i '^location:' || true)
+[[ "$canonical_location" == *"https://$DOMAIN/login"* ]] || { echo "Bare-IP HTTP redirect is not configured correctly." >&2; exit 1; }
 certbot renew --dry-run
 echo "Web tier deployed at https://$DOMAIN/ and connected to the application EC2."
 echo "Check HTTPS certificate renewal with: sudo certbot renew --dry-run"
