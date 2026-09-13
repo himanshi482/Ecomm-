@@ -6,7 +6,7 @@ set -Eeuo pipefail
 [[ -r /dev/tty ]] || { echo "An interactive terminal is required." >&2; exit 1; }
 SOURCE_DIR="${SOURCE_DIR:-$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)}"
 ENV_FILE=/etc/shopzy/shopzy.env
-[[ -f "$SOURCE_DIR/app.py" && -f "$SOURCE_DIR/db.sql" && -f "$SOURCE_DIR/order_worker.py" && -f "$SOURCE_DIR/deploy/provision_admin.py" ]] || { echo "Run from a complete repository checkout." >&2; exit 1; }
+[[ -f "$SOURCE_DIR/app.py" && -f "$SOURCE_DIR/db.sql" && -f "$SOURCE_DIR/order_worker.py" && -f "$SOURCE_DIR/deploy/provision_admin.py" && -f "$SOURCE_DIR/deploy/diagnose_auth.py" ]] || { echo "Run from a complete repository checkout." >&2; exit 1; }
 
 provision_shopzy_admin() {
     read -r -s -p "New ShopZy admin login password (input hidden): " admin_password < /dev/tty
@@ -15,10 +15,11 @@ provision_shopzy_admin() {
     export SHOPZY_ADMIN_EMAIL=zohodesk@weltsphere.com
     export SHOPZY_ADMIN_PASSWORD="$admin_password"
     /opt/shopzy/venv/bin/python "$SOURCE_DIR/deploy/provision_admin.py"
-    unset SHOPZY_ADMIN_PASSWORD admin_password
     install -m 0644 "$SOURCE_DIR/app.py" /opt/shopzy/app.py
     systemctl restart shopzy-web
     systemctl is-active --quiet shopzy-web
+    /opt/shopzy/venv/bin/python "$SOURCE_DIR/deploy/diagnose_auth.py"
+    unset SHOPZY_ADMIN_PASSWORD admin_password
     echo "Admin ready. Log in at /login using the Admin tab and the new ShopZy password."
 }
 
