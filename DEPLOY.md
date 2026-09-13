@@ -1,73 +1,46 @@
-# ShopZy three-tier deployment
+# ShopZy: two public EC2 instances and private Aurora MySQL
 
-This deployment uses a public Nginx web server, a private Python application server, and a private Amazon Aurora MySQL cluster. Nginx serves `static/` and proxies dynamic requests to Gunicorn/Flask. Only the application server connects to Aurora.
+The application UI is unchanged. Deploy from the same repository revision on two Ubuntu EC2 instances: one public web EC2 running Nginx and one public app EC2 running Gunicorn/Flask. Aurora MySQL stays private. Nginx connects to the **private** IP or DNS of the app EC2, even though the app EC2 also has a public IP.
 
-## One-shot EC2 scripts (Ubuntu)
+## AWS prerequisites
 
-Both scripts run from a checkout of the **same repository revision** on their respective EC2 instances. They install packages, copy files, configure services, and verify the upstream connection. Run the application script first, then the web script. AWS VPC subnets, security groups, Aurora cluster, and HTTPS certificates must already be provisioned.
+1. Create a VPC with an internet gateway and public subnets for both EC2 instances. Give each EC2 a public IPv4 address. An Elastic IP is recommended for the web EC2.
+2. Create an Aurora MySQL-compatible cluster in a DB subnet group with private subnets in at least two Availability Zones. Set public access to **No**. Record the writer cluster endpoint and administrator credentials. The app script creates `ecommerce_db`, an application user, and tables; do not pre-import `db.sql`.
+3. Set security groups:
+   - Web EC2: inbound 80 and 443 from users, 22 only from your management IP.
+   - App EC2: inbound 8000 only from the web EC2 security group, 22 only from your management IP.
+   - Aurora: inbound 3306 only from the app EC2 security group.
+   - App EC2: allow outbound 3306 to Aurora, 587 to Gmail, and internet access for packages, GitHub, and the RDS CA bundle.
+4. Point a DNS A record for the website hostname at the web EC2's public/Elastic IP. Ports 80 and 443 must be reachable for HTTPS certificate issuance.
+5. Obtain a Gmail or Google Workspace **App Password** for the sender account after enabling 2-Step Verification. The app sends email OTP through `smtp.gmail.com:587`. The OTP test recipient must be an inbox you can inspect.
+6. Clone this private repository on **both** EC2 instances, using a read-only GitHub deploy key or other authorized GitHub credential. Run the scripts from each clone.
 
-1. Create a root-owned `/etc/shopzy/shopzy.env` on the **application EC2** from `.env.example` and fill in `SECRET_KEY`, Aurora writer `DB_HOST`, `DB_USER`, `DB_PASSWORD`, and `DB_NAME=ecommerce_db`. Set `DB_SSL_CA=/etc/ssl/certs/global-bundle.pem`; the script downloads the official RDS bundle if it is absent. Set the file mode to 600. Create the `DB_USER` on Aurora with access to `ecommerce_db` before running. Keep Aurora administrator credentials out of this service environment file.
-2. Run `sudo bash deploy/application_server.sh` on the **application EC2**. It prompts for the Aurora administrator credentials unless `RDS_ADMIN_USER` and `RDS_ADMIN_PASSWORD` are supplied in its process environment. It imports `db.sql` only when `ecommerce_db` has no tables, checks the app user's TLS connection, and starts Gunicorn and the order worker. Set `CONFIG_FILE` if the environment file is elsewhere.
-3. Run `sudo APP_HOST=10.0.2.10 bash deploy/web_server.sh` on the **web EC2**. Set `APP_PORT` if Gunicorn does not use 8000. It installs Nginx, copies `static/`, configures the private upstream, and checks connectivity through Nginx.
+## Run the app script first
 
-The scripts exit on failed connections. They do not create the Aurora cluster, configure AWS security groups, migrate existing data, or install a production HTTPS certificate. The application script skips the demo seed import when it detects existing tables; use a reviewed migration for an existing database.
+On the **app EC2**:
 
-## Network and access
-
-- Put Nginx in a public subnet. Allow inbound 80/443 from users and SSH only from your management network.
-- Put the application server in a private subnet. Allow inbound TCP 8000 **only from the Nginx security group**. Allow outbound TCP 3306 to Aurora and outbound SMTP as needed.
-- Put Aurora MySQL in private database subnets. Allow inbound TCP 3306 **only from the application server security group**. Use the Aurora **writer cluster endpoint** for `DB_HOST`.
-- Configure HTTPS on Nginx or a trusted load balancer before production use. If TLS terminates at a load balancer, configure its forwarded-protocol handling deliberately; do not expose Gunicorn directly to the internet.
-- Store application secrets in a root-readable environment file or a secret manager, never in Git. Use a strong shared `SECRET_KEY` on every app instance.
-
-## 1. Prepare Aurora
-
-Create an Aurora MySQL-compatible cluster, record its writer endpoint, and import `db.sql` as the database administrator. The script creates `ecommerce_db`, tables, and demo seed data; it no longer creates a localhost user with a fixed password. It is intended for a **new database**, not as a migration for existing production data.
-
-Create a separate least-privilege application user on Aurora with access to `ecommerce_db`. Restrict its host scope to the application subnet or use a security-group-controlled connection. Record the user and password securely. Obtain the current Amazon RDS CA bundle on the app host and set `DB_SSL_CA` to its path. The application enables certificate and hostname verification when that setting is present.
-
-For existing MySQL data, take a backup and use a reviewed migration and import plan instead of replaying the seed script.
-
-## 2. Prepare the private application server
-
-Install Python 3, `python3-venv`, and system packages required by the pinned Python dependencies. Deploy the repository under `/opt/shopzy`, create a `shopzy` service account, then run:
-
-```sh
-cd /opt/shopzy
-python3 -m venv venv
-venv/bin/pip install -r requirements.txt
-sudo mkdir -p /etc/shopzy
-sudo cp .env.example /etc/shopzy/shopzy.env
-sudo chmod 600 /etc/shopzy/shopzy.env
+```bash
+cd Shopzy_Ecommerce
+sudo bash deploy/application_server.sh
 ```
 
-Edit `/etc/shopzy/shopzy.env`: set `SECRET_KEY`, the Aurora writer endpoint, database credentials, `DB_SSL_CA`, and SMTP credentials if email is required. Leave `SESSION_COOKIE_SECURE=true` when serving users over HTTPS. Never use the example values as production credentials.
+The script prompts for the Aurora writer endpoint, desired application DB username, Gmail sender and App Password, Aurora administrator credentials, and an email address for a real test OTP. It generates a database password and Flask secret, creates the database and application user, imports `db.sql` only if there are no tables, writes `/etc/shopzy/shopzy.env` with mode 600, installs dependencies, starts the Gunicorn and order-worker services, and invokes the OTP endpoint. Check the test inbox. On a repeat run, it reuses the existing app configuration and prompts for the administrator and test email again.
 
-Install the two service units from `deploy/` into `/etc/systemd/system/`, then run:
+## Run the web script second
 
-```sh
-sudo systemctl daemon-reload
-sudo systemctl enable --now shopzy-web shopzy-orders
-sudo systemctl status shopzy-web shopzy-orders
+On the **web EC2**:
+
+```bash
+cd Shopzy_Ecommerce
+sudo bash deploy/web_server.sh
 ```
 
-Gunicorn listens on private TCP port 8000. `shopzy-orders` runs the order progression loop separately. The worker uses an Aurora advisory lock so simultaneous workers do not advance an order twice, but deploy one worker service as the normal configuration.
+The script prompts for the app EC2 **private** IP/DNS and port (default 8000), the public website hostname, and a certificate contact email. It installs Nginx, copies static assets, configures the reverse proxy, obtains a Let's Encrypt certificate through Certbot, redirects HTTP to HTTPS, and checks the public HTTPS endpoint.
 
-## 3. Prepare the public Nginx web server
+## Verify
 
-Install Nginx. Deploy the same repository revision's `static/` directory to `/var/www/shopzy/static/`. In `techmspire.conf`, replace `10.0.2.10` with the private application-server IP or private DNS name. Install that file as an Nginx site and validate it:
+Open the HTTPS website. Sign up with an email inbox you control, log out, choose **Login with OTP instead**, and request a code for the registered email. The response should say `OTP sent to your email.` Enter the received code within 10 minutes and confirm login works. Test **Forgot password** in the same way. Phone/SMS OTP is not configured.
 
-```sh
-sudo cp techmspire.conf /etc/nginx/sites-available/shopzy.conf
-sudo ln -s /etc/nginx/sites-available/shopzy.conf /etc/nginx/sites-enabled/shopzy.conf
-sudo nginx -t
-sudo systemctl reload nginx
-```
+If a deployment step fails, inspect the messages printed by the script. For service logs on the app EC2, run `sudo journalctl -u shopzy-web -u shopzy-orders -n 100 --no-pager`. For Nginx validation on the web EC2, run `sudo nginx -t`. Confirm the web security group can reach the app's private port 8000 and the app security group can reach Aurora port 3306 and Gmail port 587.
 
-Configure a real hostname and HTTPS certificate in Nginx (or terminate TLS at a trusted load balancer). The supplied site listens on port 80 as a deployment starting point; do not use HTTP for customer logins or checkout in production. If Nginx terminates TLS, set the HTTPS server block's `X-Forwarded-Proto` header to `$scheme`.
-
-## 4. Verify
-
-From the application server, confirm it can reach Aurora on port 3306 and that `shopzy-web` logs show a successful startup. From the Nginx server, test the private Gunicorn address on port 8000 and check `nginx -t`. Through the public HTTPS endpoint, test homepage and static assets, signup/login, cart, checkout, admin pages, PDF invoice generation, and email flows. Check that only one order progression event appears per status transition.
-
-Do not open MySQL or Gunicorn ports to the public internet. Review AWS security groups, backups, Aurora failover, and monitoring before cutover.
+The scripts assume the AWS resources, website DNS, and Gmail App Password already exist. They do not create EC2 instances, the Aurora cluster, security groups, or DNS records. Existing production databases require a reviewed migration; the script skips importing seed data when it sees existing tables.
