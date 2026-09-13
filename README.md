@@ -129,21 +129,21 @@ curl -I https://shop.example.com/
 
 Replace `shop.example.com` with your hostname.
 
-## Configure Hostinger SMTP for website email OTP
+## Configure Hostinger SMTP and the ShopZy administrator
 
-On the **app EC2**, pull the latest script and run its focused SMTP setup:
+On the **app EC2**, pull the latest scripts and run the focused setup:
 
 ```bash
 cd ~/Shopzy_Ecommerce
 git pull origin main
-sudo bash deploy/application_server.sh --configure-smtp
+sudo bash deployment/three-tier/app/scripts/setup-app-complete.sh --configure-smtp
 ```
 
-Enter the Hostinger mailbox SMTP password at the hidden prompt. The script verifies SMTP authentication with `smtp.hostinger.com:465` using SSL, writes the credential only to the root-owned `/etc/shopzy/shopzy.env` (mode `600`), and restarts `shopzy-web`. It does not reimport the database. The sender and admin email are `zohodesk@weltsphere.com`. If that email already has a ShopZy account, the script grants it admin access. Otherwise, sign up with that email and rerun the command.
+Enter the **Hostinger mailbox password** and then choose a **new, separate ShopZy admin login password** at the hidden prompts. The script authenticates to `smtp.hostinger.com:465` with SSL, stores the mailbox credential only in `/etc/shopzy/shopzy.env` (mode `600`), creates or updates the ShopZy admin account `zohodesk@weltsphere.com` in RDS with a password hash, installs the updated app code, and restarts Gunicorn. This mode does not reimport the database. Log out and log in as that admin email using the new ShopZy admin password.
 
-The credential must belong to an actual Hostinger Email mailbox. Hostinger's Titan Email service uses a different SMTP host; check **hPanel → Emails → Connect Apps & Devices** for the mailbox's exact settings. If authentication fails, the script does not change the saved SMTP settings. For connection failures, check app EC2 outbound TCP 465 and `sudo journalctl -u shopzy-web -n 100 --no-pager`.
+The sender must be a real Hostinger Email mailbox. Hostinger's Titan Email service uses a different SMTP host; check **hPanel → Emails → Connect Apps & Devices** for the exact mailbox settings. If SMTP authentication fails, the script leaves the existing configuration untouched. For connection failures, check app EC2 outbound TCP 465 and `sudo journalctl -u shopzy-web -n 100 --no-pager`.
 
-Then request an OTP on the public HTTPS login page using an existing customer email account. Login and password-reset email OTP are supported; signup currently does not require OTP.
+Request an OTP on the public HTTPS login page using an existing customer email account to verify delivery. Login and password-reset email OTP are supported; signup currently does not require OTP.
 
 ## 9. Verify the storefront and OTP
 
@@ -152,6 +152,8 @@ Open the HTTPS site and verify the homepage, images, product pages, signup, logi
 If mail fails, verify the provider's SMTP credentials, outbound port 587, and app logs. The OTP route writes a code to the database before attempting delivery, so a database row by itself is not proof that mail arrived. Keep `/etc/shopzy/shopzy.env` out of Git. The RDS administrator password is requested at the terminal and is not written to that service file.
 
 ## References
+
+- [Three-tier deployment structure](deployment/three-tier/README.md)
 
 - [Detailed deployment notes](DEPLOY.md)
 - [Application EC2 script](deploy/application_server.sh)
