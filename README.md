@@ -129,25 +129,21 @@ curl -I https://shop.example.com/
 
 Replace `shop.example.com` with your hostname.
 
-## Configure SMTP for website email OTP
+## Configure Hostinger SMTP for website email OTP
 
-On the **app EC2**, edit the root-owned service environment file after the deployment script succeeds:
-
-```bash
-sudo nano /etc/shopzy/shopzy.env
-```
-
-Set `MAIL_SERVER` to your mail provider's SMTP host, `MAIL_PORT=587`, `MAIL_USERNAME` to the full sender mailbox address, and `MAIL_PASSWORD` to that mailbox's SMTP/app password. The file must remain mode `600`. For a paid Zoho Mail domain mailbox, Zoho documents `smtppro.zoho.com` with STARTTLS on port `587`; verify your own account's server settings. A Zoho Desk display address alone is not necessarily an SMTP mailbox credential.
-
-Restart the web application process so it reads the new settings:
+On the **app EC2**, pull the latest script and run its focused SMTP setup:
 
 ```bash
-sudo chmod 600 /etc/shopzy/shopzy.env
-sudo systemctl restart shopzy-web
-sudo systemctl status shopzy-web --no-pager
+cd ~/Shopzy_Ecommerce
+git pull origin main
+sudo bash deploy/application_server.sh --configure-smtp
 ```
 
-Then request an OTP from the public HTTPS login page using a registered email address and confirm that it arrives. Inspect `sudo journalctl -u shopzy-web -n 100 --no-pager` if delivery fails. The current application supports email OTP for login and password reset; signup currently creates an account without OTP verification.
+Enter the Hostinger mailbox SMTP password at the hidden prompt. The script verifies SMTP authentication with `smtp.hostinger.com:587` using STARTTLS, writes the credential only to the root-owned `/etc/shopzy/shopzy.env` (mode `600`), and restarts `shopzy-web`. It does not reimport the database. The sender and admin email are `zohodesk@weltsphere.com`. If that email already has a ShopZy account, the script grants it admin access. Otherwise, sign up with that email and rerun the command.
+
+The credential must belong to an actual Hostinger Email mailbox. Hostinger's Titan Email service uses a different SMTP host; check **hPanel → Emails → Connect Apps & Devices** for the mailbox's exact settings. If authentication fails, the script does not change the saved SMTP settings. For connection failures, check app EC2 outbound TCP 587 and `sudo journalctl -u shopzy-web -n 100 --no-pager`.
+
+Then request an OTP on the public HTTPS login page using an existing customer email account. Login and password-reset email OTP are supported; signup currently does not require OTP.
 
 ## 9. Verify the storefront and OTP
 
