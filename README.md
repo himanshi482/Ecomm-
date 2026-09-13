@@ -145,6 +145,16 @@ The sender must be a real Hostinger Email mailbox. Hostinger's Titan Email servi
 
 Request an OTP on the public HTTPS login page using an existing customer email account to verify delivery. Login and password-reset email OTP are supported; signup currently does not require OTP.
 
+To repair admin access later without reentering the working SMTP password:
+
+```bash
+cd ~/Shopzy_Ecommerce
+git pull origin main
+sudo bash deployment/three-tier/app/scripts/setup-app-complete.sh --configure-admin
+```
+
+The admin uses the Admin tab at `/login` with the new ShopZy admin password, or can request an email OTP; both routes send the admin to `/admin`. A vendor must register separately at `/vendor/signup`, wait for approval at `/admin/vendors`, then use `/vendor/login` with that vendor account's password.
+
 ## 9. Verify the storefront and OTP
 
 Open the HTTPS site and verify the homepage, images, product pages, signup, login, cart, checkout, and invoice download. For email OTP, sign up with an email inbox you control, log out, choose **Login with OTP instead**, and request a code for that registered email. The response must say `OTP sent to your email.` Enter the code from the inbox within 10 minutes and confirm login succeeds. Repeat through **Forgot password**.
