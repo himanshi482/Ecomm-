@@ -6,7 +6,7 @@ set -Eeuo pipefail
 [[ -r /dev/tty ]] || { echo "An interactive terminal is required." >&2; exit 1; }
 SOURCE_DIR="${SOURCE_DIR:-$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)}"
 ENV_FILE=/etc/shopzy/shopzy.env
-[[ -f "$SOURCE_DIR/app.py" && -f "$SOURCE_DIR/db.sql" && -f "$SOURCE_DIR/order_worker.py" ]] || { echo "Run from a complete repository checkout." >&2; exit 1; }
+[[ -f "$SOURCE_DIR/app.py" && -f "$SOURCE_DIR/db.sql" && -f "$SOURCE_DIR/order_worker.py" && -f "$SOURCE_DIR/deploy/provision_admin.py" ]] || { echo "Run from a complete repository checkout." >&2; exit 1; }
 
 # Configure website OTP on an existing deployment without reimporting RDS data.
 if [[ "${1:-}" == "--configure-smtp" ]]; then
@@ -51,17 +51,18 @@ PY
     # shellcheck disable=SC1090
     source "$ENV_FILE"
     set +a
-    app_mysql=(mariadb --host="$DB_HOST" --port="${DB_PORT:-3306}" --user="$DB_USER" --database="$DB_NAME" --ssl-ca="$DB_SSL_CA" --ssl-verify-server-cert --batch --skip-column-names)
-    admin_rows=$(MYSQL_PWD="$DB_PASSWORD" "${app_mysql[@]}" --execute="UPDATE users SET is_admin=TRUE WHERE email='zohodesk@weltsphere.com'; SELECT COUNT(*) FROM users WHERE email='zohodesk@weltsphere.com' AND is_admin=TRUE")
+    read -r -s -p "New ShopZy admin login password (input hidden): " admin_password < /dev/tty
+    echo
+    [[ -n "$admin_password" ]] || { echo "An admin login password is required." >&2; exit 1; }
+    export SHOPZY_ADMIN_EMAIL=zohodesk@weltsphere.com
+    export SHOPZY_ADMIN_PASSWORD="$admin_password"
+    /opt/shopzy/venv/bin/python "$SOURCE_DIR/deploy/provision_admin.py"
+    unset SHOPZY_ADMIN_PASSWORD admin_password
     install -m 0644 "$SOURCE_DIR/app.py" /opt/shopzy/app.py
     systemctl restart shopzy-web
     systemctl is-active --quiet shopzy-web
-    if [[ "$admin_rows" == 1 ]]; then
-        echo "Hostinger SMTP configured; zohodesk@weltsphere.com has admin access."
-    else
-        echo "Hostinger SMTP configured. No account exists for zohodesk@weltsphere.com yet. Sign up with that email, then rerun --configure-smtp to grant admin access."
-    fi
-    echo "Request a login OTP from the website to verify delivery."
+    echo "Hostinger SMTP configured. Log in as zohodesk@weltsphere.com with the new admin password."
+    echo "Request a customer login OTP from the website to verify delivery."
     exit 0
 fi
 
@@ -169,4 +170,9 @@ systemctl is-active --quiet shopzy-orders
 curl -fsS --max-time 15 http://127.0.0.1:8000/ > /dev/null
 
 echo "Application deployed. Gunicorn is listening on port 8000."
-echo "Run sudo bash deploy/application_server.sh --configure-smtp to set Hostinger SMTP for login OTP."
+read -r -p "Configure Hostinger SMTP and create admin account now? [Y/n]: " configure_now < /dev/tty
+if [[ "${configure_now:-Y}" =~ ^[Yy]$ ]]; then
+    bash "$SOURCE_DIR/deploy/application_server.sh" --configure-smtp
+else
+    echo "Later run sudo bash deploy/application_server.sh --configure-smtp for OTP and admin setup."
+fi
