@@ -1,0 +1,16 @@
+[Unit]
+Description=ShopZy order progression worker
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=shopzy
+Group=shopzy
+WorkingDirectory=/opt/shopzy
+EnvironmentFile=/etc/shopzy/shopzy.env
+ExecStart=/opt/shopzy/venv/bin/python /opt/shopzy/order_worker.py
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target
