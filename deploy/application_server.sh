@@ -72,6 +72,7 @@ required_tables=$(MYSQL_PWD="$DB_PASSWORD" "${app_mysql[@]}" --execute="SELECT C
 
 install -d -m 0700 /etc/shopzy
 if [[ ! -f "$ENV_FILE" ]]; then
+    previous_umask=$(umask)
     umask 077
     cat > "$ENV_FILE" <<EOF
 SECRET_KEY=$SECRET_KEY
@@ -89,6 +90,7 @@ MAIL_PASSWORD=$MAIL_PASSWORD
 MAIL_SENDER_NAME=ShopZy
 EOF
     chmod 600 "$ENV_FILE"
+    umask "$previous_umask"
 fi
 
 id shopzy &>/dev/null || useradd --system --home /opt/shopzy --shell /usr/sbin/nologin shopzy
@@ -97,6 +99,9 @@ cp -a "$SOURCE_DIR/app.py" "$SOURCE_DIR/order_worker.py" "$SOURCE_DIR/requiremen
 cp -a "$SOURCE_DIR/templates" "$SOURCE_DIR/static" /opt/shopzy/
 python3 -m venv /opt/shopzy/venv
 /opt/shopzy/venv/bin/pip install --requirement /opt/shopzy/requirements.txt
+# Existing installs may have inherited a restrictive umask. The service user
+# must be able to traverse the venv and execute its Python and Gunicorn files.
+chmod -R a+rX /opt/shopzy/venv
 install -m 0644 "$SOURCE_DIR/deploy/shopzy-web.service" /etc/systemd/system/shopzy-web.service
 install -m 0644 "$SOURCE_DIR/deploy/shopzy-orders.service" /etc/systemd/system/shopzy-orders.service
 systemctl daemon-reload
