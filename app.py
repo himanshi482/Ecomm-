@@ -56,7 +56,7 @@ def send_email(to_email, subject, body):
     Requires a Gmail App Password (not your normal Gmail password) in MAIL_PASSWORD
     - generate one at https://myaccount.google.com/apppasswords with 2FA enabled."""
     if not MAIL_CONFIG["username"] or not MAIL_CONFIG["password"]:
-        print(f"[MAIL NOT CONFIGURED] Would send to {to_email}: {subject} — {body}")
+        print("[MAIL NOT CONFIGURED] SMTP credentials are missing; email was not sent.")
         return False
     msg = MIMEText(body)
     msg["Subject"] = subject
