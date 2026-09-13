@@ -1,6 +1,7 @@
 import os
 import random
 import smtplib
+import ssl
 import string
 import time
 from datetime import datetime, timedelta
@@ -43,8 +44,8 @@ if os.environ.get("DB_SSL_CA"):
 app.config["SESSION_COOKIE_SECURE"] = os.environ.get("SESSION_COOKIE_SECURE", "true").lower() == "true"
 
 MAIL_CONFIG = {
-    "server": os.environ.get("MAIL_SERVER", "smtp.gmail.com"),
-    "port": int(os.environ.get("MAIL_PORT", 587)),
+    "server": os.environ.get("MAIL_SERVER", "smtp.hostinger.com"),
+    "port": int(os.environ.get("MAIL_PORT", 465)),
     "username": os.environ.get("MAIL_USERNAME", ""),
     "password": os.environ.get("MAIL_PASSWORD", ""),
     "sender_name": os.environ.get("MAIL_SENDER_NAME", "ShopZy"),
@@ -52,9 +53,7 @@ MAIL_CONFIG = {
 
 
 def send_email(to_email, subject, body):
-    """Sends a plain-text email via Gmail SMTP (or any SMTP server set in .env).
-    Requires a Gmail App Password (not your normal Gmail password) in MAIL_PASSWORD
-    - generate one at https://myaccount.google.com/apppasswords with 2FA enabled."""
+    """Send a plain-text OTP through the configured SMTP provider."""
     if not MAIL_CONFIG["username"] or not MAIL_CONFIG["password"]:
         print("[MAIL NOT CONFIGURED] SMTP credentials are missing; email was not sent.")
         return False
@@ -63,8 +62,16 @@ def send_email(to_email, subject, body):
     msg["From"] = f'{MAIL_CONFIG["sender_name"]} <{MAIL_CONFIG["username"]}>'
     msg["To"] = to_email
     try:
-        with smtplib.SMTP(MAIL_CONFIG["server"], MAIL_CONFIG["port"]) as server:
-            server.starttls()
+        if MAIL_CONFIG["port"] == 465:
+            connection = smtplib.SMTP_SSL(
+                MAIL_CONFIG["server"], MAIL_CONFIG["port"],
+                timeout=15, context=ssl.create_default_context(),
+            )
+        else:
+            connection = smtplib.SMTP(MAIL_CONFIG["server"], MAIL_CONFIG["port"], timeout=15)
+        with connection as server:
+            if MAIL_CONFIG["port"] != 465:
+                server.starttls(context=ssl.create_default_context())
             server.login(MAIL_CONFIG["username"], MAIL_CONFIG["password"])
             server.sendmail(MAIL_CONFIG["username"], [to_email], msg.as_string())
         return True
