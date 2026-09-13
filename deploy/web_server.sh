@@ -22,20 +22,36 @@ export DEBIAN_FRONTEND=noninteractive
 apt-get update
 apt-get install -y nginx curl ca-certificates snapd
 
-getent ahostsv4 "$DOMAIN" > /dev/null || { echo "The website hostname does not resolve yet. Create its DNS A record first." >&2; exit 1; }
-curl -fsS --max-time 15 "http://$APP_HOST:$APP_PORT/" > /dev/null || { echo "Cannot reach the app. Check the app service and security group for port $APP_PORT." >&2; exit 1; }
-
+# Configure Nginx before connectivity checks so a failure cannot leave its test page active.
 install -d -m 0755 /var/www/shopzy/static
 cp -a "$SOURCE_DIR/static/." /var/www/shopzy/static/
-sed -e "s/10\.0\.2\.10:8000/$APP_HOST:$APP_PORT/" -e "s/server_name _;/server_name $DOMAIN;/" "$SOURCE_DIR/techmspire.conf" > /etc/nginx/sites-available/shopzy.conf
+sed -e "s/10\.0\.2\.10:8000/$APP_HOST:$APP_PORT/" \
+    -e "s/server_name _;/server_name $DOMAIN;/" \
+    -e "s/listen 80;/listen 80 default_server;/" \
+    "$SOURCE_DIR/techmspire.conf" > /etc/nginx/sites-available/shopzy.conf
 ln -sfn /etc/nginx/sites-available/shopzy.conf /etc/nginx/sites-enabled/shopzy.conf
-if [[ -L /etc/nginx/sites-enabled/default && "$(readlink -f /etc/nginx/sites-enabled/default)" == /etc/nginx/sites-available/default ]]; then
+if [[ -L /etc/nginx/sites-enabled/default ]]; then
     unlink /etc/nginx/sites-enabled/default
+elif [[ -f /etc/nginx/sites-enabled/default ]]; then
+    mv /etc/nginx/sites-enabled/default /etc/nginx/sites-available/default.disabled-by-shopzy
 fi
 nginx -t
 systemctl enable --now nginx
 systemctl reload nginx
-curl -fsS --max-time 15 -H "Host: $DOMAIN" http://127.0.0.1/ > /dev/null
+
+echo "Installed Nginx site: /etc/nginx/sites-available/shopzy.conf"
+echo "Application upstream: $APP_HOST:$APP_PORT"
+grep -E 'server |server_name|proxy_pass' /etc/nginx/sites-available/shopzy.conf
+curl -fsS --max-time 15 "http://$APP_HOST:$APP_PORT/" > /dev/null || { echo "Cannot reach the app. Check shopzy-web on the app EC2 and allow port $APP_PORT from the web EC2 security group." >&2; exit 1; }
+if ! page=$(curl -fsS --max-time 15 -H "Host: $DOMAIN" http://127.0.0.1/); then
+    echo "Nginx could not reach the ShopZy app. Inspect: sudo nginx -T" >&2
+    exit 1
+fi
+if [[ "$page" != *ShopZy* ]]; then
+    echo "Nginx returned a page other than ShopZy. Inspect: sudo nginx -T" >&2
+    exit 1
+fi
+getent ahostsv4 "$DOMAIN" > /dev/null || { echo "ShopZy works on HTTP, but the domain does not resolve yet. Create its DNS A record before HTTPS setup." >&2; exit 1; }
 
 if ! command -v certbot > /dev/null; then
     snap install --classic certbot
