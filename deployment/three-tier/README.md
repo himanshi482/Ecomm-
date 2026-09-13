@@ -9,3 +9,15 @@ This folder follows the app / web / RDS layout of the SPX three-tier deployment.
 - **RDS MySQL:** Follow [rds/README.md](rds/README.md). Keep the DB private and allow TCP 3306 only from the app security group.
 
 No SMTP or admin passwords belong in GitHub. The actual SMTP credential is stored only in `/etc/shopzy/shopzy.env` on the app EC2. Verify OTP from the public HTTPS customer login page using a registered customer email; SMTP authentication alone does not prove delivery.
+
+## Check a live admin login against RDS
+
+On the app EC2, run:
+
+```bash
+cd ~/Shopzy_Ecommerce
+git pull origin main
+sudo bash deployment/three-tier/app/scripts/diagnose-auth.sh
+```
+
+Enter the ShopZy admin login password at the hidden prompt. The script checks the configured RDS endpoint, TLS, required tables, admin row and password hash, running Gunicorn database settings, and a local Flask login/dashboard request. It prints no database or login password. If the local dashboard returns HTTP 200 but the browser fails, inspect the browser login URL/cookies and the web proxy; if it fails locally, share the output and `sudo journalctl -u shopzy-web -n 80 --no-pager`.
