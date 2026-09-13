@@ -21,7 +21,3 @@ sudo bash deployment/three-tier/app/scripts/diagnose-auth.sh
 ```
 
 Enter the ShopZy admin login password at the hidden prompt. The script checks the configured RDS endpoint, TLS, required tables, admin row and password hash, running Gunicorn database settings, and a local Flask login/dashboard request. It prints no database or login password. If the local dashboard returns HTTP 200 but the browser fails, inspect the browser login URL/cookies and the web proxy; if it fails locally, share the output and `sudo journalctl -u shopzy-web -n 80 --no-pager`.
-
-## Canonical HTTPS login
-
-ShopZy uses `SESSION_COOKIE_SECURE=true`. Log in through the HTTPS hostname, not the web EC2's public HTTP IP: a browser will not send a Secure session cookie over HTTP. The web setup script installs a default HTTP server that redirects bare-IP requests to the hostname. Re-run the web setup script after pulling `main`, then verify `curl -I http://WEB_PUBLIC_IP/login` returns a `Location: https://YOUR_DOMAIN/login` header. Use a fresh browser session on the HTTPS domain for admin and vendor login.
