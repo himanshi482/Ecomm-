@@ -8,6 +8,31 @@ SOURCE_DIR="${SOURCE_DIR:-$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)}"
 ENV_FILE=/etc/shopzy/shopzy.env
 [[ -f "$SOURCE_DIR/app.py" && -f "$SOURCE_DIR/db.sql" && -f "$SOURCE_DIR/order_worker.py" && -f "$SOURCE_DIR/deploy/provision_admin.py" ]] || { echo "Run from a complete repository checkout." >&2; exit 1; }
 
+provision_shopzy_admin() {
+    read -r -s -p "New ShopZy admin login password (input hidden): " admin_password < /dev/tty
+    echo
+    [[ -n "$admin_password" ]] || { echo "An admin login password is required." >&2; return 1; }
+    export SHOPZY_ADMIN_EMAIL=zohodesk@weltsphere.com
+    export SHOPZY_ADMIN_PASSWORD="$admin_password"
+    /opt/shopzy/venv/bin/python "$SOURCE_DIR/deploy/provision_admin.py"
+    unset SHOPZY_ADMIN_PASSWORD admin_password
+    install -m 0644 "$SOURCE_DIR/app.py" /opt/shopzy/app.py
+    systemctl restart shopzy-web
+    systemctl is-active --quiet shopzy-web
+    echo "Admin ready. Log in at /login using the Admin tab and the new ShopZy password."
+}
+
+if [[ "${1:-}" == "--configure-admin" ]]; then
+    [[ -f "$ENV_FILE" ]] || { echo "Deploy the application first; $ENV_FILE is missing." >&2; exit 1; }
+    [[ "$(stat -c %a "$ENV_FILE")" == 600 ]] || { echo "$ENV_FILE must have mode 600." >&2; exit 1; }
+    set -a
+    # shellcheck disable=SC1090
+    source "$ENV_FILE"
+    set +a
+    provision_shopzy_admin
+    exit 0
+fi
+
 # Configure website OTP on an existing deployment without reimporting RDS data.
 if [[ "${1:-}" == "--configure-smtp" ]]; then
     [[ -f "$ENV_FILE" ]] || { echo "Deploy the application first; $ENV_FILE is missing." >&2; exit 1; }
@@ -51,17 +76,8 @@ PY
     # shellcheck disable=SC1090
     source "$ENV_FILE"
     set +a
-    read -r -s -p "New ShopZy admin login password (input hidden): " admin_password < /dev/tty
-    echo
-    [[ -n "$admin_password" ]] || { echo "An admin login password is required." >&2; exit 1; }
-    export SHOPZY_ADMIN_EMAIL=zohodesk@weltsphere.com
-    export SHOPZY_ADMIN_PASSWORD="$admin_password"
-    /opt/shopzy/venv/bin/python "$SOURCE_DIR/deploy/provision_admin.py"
-    unset SHOPZY_ADMIN_PASSWORD admin_password
-    install -m 0644 "$SOURCE_DIR/app.py" /opt/shopzy/app.py
-    systemctl restart shopzy-web
-    systemctl is-active --quiet shopzy-web
-    echo "Hostinger SMTP configured. Log in as zohodesk@weltsphere.com with the new admin password."
+    provision_shopzy_admin
+    echo "Hostinger SMTP configured."
     echo "Request a customer login OTP from the website to verify delivery."
     exit 0
 fi
