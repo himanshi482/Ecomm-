@@ -1,0 +1,16 @@
+[Unit]
+Description=ShopZy Gunicorn application
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=shopzy
+Group=shopzy
+WorkingDirectory=/opt/shopzy
+EnvironmentFile=/etc/shopzy/shopzy.env
+ExecStart=/opt/shopzy/venv/bin/gunicorn --workers 3 --bind 0.0.0.0:8000 --access-logfile - --error-logfile - app:app
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target
