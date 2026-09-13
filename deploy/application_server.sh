@@ -19,8 +19,7 @@ if [[ "${1:-}" == "--configure-smtp" ]]; then
     if ! python3 - <<'PY'
 import os, smtplib, ssl, sys
 try:
-    with smtplib.SMTP("smtp.hostinger.com", 587, timeout=15) as server:
-        server.starttls(context=ssl.create_default_context())
+    with smtplib.SMTP_SSL("smtp.hostinger.com", 465, timeout=15, context=ssl.create_default_context()) as server:
         server.login("zohodesk@weltsphere.com", os.environ["SHOPZY_SMTP_PASSWORD"])
 except Exception as exc:
     print(f"Hostinger SMTP authentication failed: {exc}", file=sys.stderr)
@@ -35,7 +34,7 @@ import os, pathlib, shlex, sys
 path = pathlib.Path(sys.argv[1])
 settings = {
     "MAIL_SERVER": "smtp.hostinger.com",
-    "MAIL_PORT": "587",
+    "MAIL_PORT": "465",
     "MAIL_USERNAME": "zohodesk@weltsphere.com",
     "MAIL_PASSWORD": os.environ["SHOPZY_SMTP_PASSWORD"],
     "MAIL_SENDER_NAME": "ShopZy",
@@ -54,6 +53,7 @@ PY
     set +a
     app_mysql=(mariadb --host="$DB_HOST" --port="${DB_PORT:-3306}" --user="$DB_USER" --database="$DB_NAME" --ssl-ca="$DB_SSL_CA" --ssl-verify-server-cert --batch --skip-column-names)
     admin_rows=$(MYSQL_PWD="$DB_PASSWORD" "${app_mysql[@]}" --execute="UPDATE users SET is_admin=TRUE WHERE email='zohodesk@weltsphere.com'; SELECT COUNT(*) FROM users WHERE email='zohodesk@weltsphere.com' AND is_admin=TRUE")
+    install -m 0644 "$SOURCE_DIR/app.py" /opt/shopzy/app.py
     systemctl restart shopzy-web
     systemctl is-active --quiet shopzy-web
     if [[ "$admin_rows" == 1 ]]; then
@@ -88,7 +88,7 @@ else
     SESSION_COOKIE_SECURE=true
     # SMTP credentials are configured separately for website OTP delivery.
     MAIL_SERVER=smtp.hostinger.com
-    MAIL_PORT=587
+    MAIL_PORT=465
     MAIL_USERNAME=
     MAIL_PASSWORD=
     MAIL_SENDER_NAME=ShopZy
@@ -141,7 +141,7 @@ DB_NAME=ecommerce_db
 DB_SSL_CA=$DB_SSL_CA
 SESSION_COOKIE_SECURE=true
 MAIL_SERVER=smtp.hostinger.com
-MAIL_PORT=587
+MAIL_PORT=465
 MAIL_USERNAME=$MAIL_USERNAME
 MAIL_PASSWORD=$MAIL_PASSWORD
 MAIL_SENDER_NAME=ShopZy
