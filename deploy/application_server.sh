@@ -23,25 +23,22 @@ else
     read -r -p "RDS MySQL instance endpoint (or Aurora writer endpoint): " DB_HOST < /dev/tty
     read -r -p "Application DB username [shopzy_app]: " DB_USER < /dev/tty
     DB_USER="${DB_USER:-shopzy_app}"
-    read -r -p "Gmail/Workspace sender address: " MAIL_USERNAME < /dev/tty
-    read -r -s -p "Gmail App Password (input hidden): " MAIL_PASSWORD < /dev/tty
-    echo
-    MAIL_PASSWORD="${MAIL_PASSWORD// /}"
     DB_PASSWORD=$(openssl rand -hex 24)
     SECRET_KEY=$(openssl rand -hex 32)
     DB_PORT=3306
     DB_NAME=ecommerce_db
     DB_SSL_CA=/etc/ssl/certs/global-bundle.pem
     SESSION_COOKIE_SECURE=true
+    # SMTP credentials are configured separately for website OTP delivery.
     MAIL_SERVER=smtp.gmail.com
     MAIL_PORT=587
+    MAIL_USERNAME=
+    MAIL_PASSWORD=
     MAIL_SENDER_NAME=ShopZy
 fi
 
 [[ "${DB_HOST:-}" =~ ^[A-Za-z0-9.-]+$ && "$DB_HOST" == *.* ]] || { echo "Invalid RDS MySQL endpoint." >&2; exit 1; }
 [[ "${DB_USER:-}" =~ ^[A-Za-z0-9_]+$ ]] || { echo "DB username must use letters, digits, or underscore." >&2; exit 1; }
-[[ "${MAIL_USERNAME:-}" =~ ^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$ ]] || { echo "Invalid sender email." >&2; exit 1; }
-[[ "${MAIL_PASSWORD:-}" =~ ^[A-Za-z0-9]+$ ]] || { echo "A Gmail App Password is required." >&2; exit 1; }
 [[ "${DB_PASSWORD:-}" =~ ^[A-Fa-f0-9]+$ && "${SECRET_KEY:-}" =~ ^[A-Fa-f0-9]+$ ]] || { echo "Invalid saved secrets." >&2; exit 1; }
 [[ "${DB_NAME:-}" == ecommerce_db && "${DB_PORT:-}" == 3306 && "${DB_SSL_CA:-}" == /etc/ssl/certs/global-bundle.pem ]] || { echo "Unexpected saved database settings." >&2; exit 1; }
 
@@ -109,9 +106,5 @@ systemctl is-active --quiet shopzy-web
 systemctl is-active --quiet shopzy-orders
 curl -fsS --max-time 15 http://127.0.0.1:8000/ > /dev/null
 
-read -r -p "Email address to receive a real test OTP: " TEST_EMAIL < /dev/tty
-[[ "$TEST_EMAIL" =~ ^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$ ]] || { echo "Invalid test email." >&2; exit 1; }
-response=$(curl -fsS --max-time 30 -X POST http://127.0.0.1:8000/api/send-otp -H 'Content-Type: application/json' -d "{\"identifier\":\"$TEST_EMAIL\",\"purpose\":\"login\"}")
-[[ "$response" == *"OTP sent to your email."* ]] || { echo "OTP email failed: $response" >&2; journalctl -u shopzy-web -n 30 --no-pager >&2; exit 1; }
-echo "Application deployed. An OTP email was sent to $TEST_EMAIL; check its inbox."
-echo "Allow app port 8000 only from the web EC2 security group; allow Aurora 3306 only from the app EC2 security group."
+echo "Application deployed. Gunicorn is listening on port 8000."
+echo "Configure SMTP credentials in /etc/shopzy/shopzy.env and restart shopzy-web before using email OTP."
