@@ -139,9 +139,9 @@ git pull origin main
 sudo bash deploy/application_server.sh --configure-smtp
 ```
 
-Enter the Hostinger mailbox SMTP password at the hidden prompt. The script verifies SMTP authentication with `smtp.hostinger.com:587` using STARTTLS, writes the credential only to the root-owned `/etc/shopzy/shopzy.env` (mode `600`), and restarts `shopzy-web`. It does not reimport the database. The sender and admin email are `zohodesk@weltsphere.com`. If that email already has a ShopZy account, the script grants it admin access. Otherwise, sign up with that email and rerun the command.
+Enter the Hostinger mailbox SMTP password at the hidden prompt. The script verifies SMTP authentication with `smtp.hostinger.com:465` using SSL, writes the credential only to the root-owned `/etc/shopzy/shopzy.env` (mode `600`), and restarts `shopzy-web`. It does not reimport the database. The sender and admin email are `zohodesk@weltsphere.com`. If that email already has a ShopZy account, the script grants it admin access. Otherwise, sign up with that email and rerun the command.
 
-The credential must belong to an actual Hostinger Email mailbox. Hostinger's Titan Email service uses a different SMTP host; check **hPanel → Emails → Connect Apps & Devices** for the mailbox's exact settings. If authentication fails, the script does not change the saved SMTP settings. For connection failures, check app EC2 outbound TCP 587 and `sudo journalctl -u shopzy-web -n 100 --no-pager`.
+The credential must belong to an actual Hostinger Email mailbox. Hostinger's Titan Email service uses a different SMTP host; check **hPanel → Emails → Connect Apps & Devices** for the mailbox's exact settings. If authentication fails, the script does not change the saved SMTP settings. For connection failures, check app EC2 outbound TCP 465 and `sudo journalctl -u shopzy-web -n 100 --no-pager`.
 
 Then request an OTP on the public HTTPS login page using an existing customer email account. Login and password-reset email OTP are supported; signup currently does not require OTP.
 
