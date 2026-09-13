@@ -16,16 +16,15 @@ Both EC2 instances have public IPv4 addresses for setup, but Nginx must use the 
 
 ## Before you start
 
-Have an AWS account with permission to create VPC, EC2, security groups, RDS, and an Elastic IP. Choose one AWS Region. Have a public domain name that you can point at the web EC2. Have a Gmail or Google Workspace account with 2-Step Verification and an App Password for sending OTP mail. Use a new, empty Aurora database for the automatic schema import. Both EC2 instances need access to this private repository through a read-only GitHub deploy key or another authorized credential.
+Have an AWS account with permission to create VPC, EC2, security groups, RDS, and an Elastic IP. Choose one AWS Region. Have a public domain name that you can point at the web EC2. SMTP credentials for email OTP can be configured after the web app is running. Use a new, empty RDS MySQL or Aurora database for the automatic schema import. Both EC2 instances need access to this private repository through a read-only GitHub deploy key or another authorized credential.
 
 The scripts use `apt-get` and `systemd`; use Ubuntu Server on both EC2 instances. Record these values as you create them:
 
 | Value | Used for |
 | --- | --- |
-| Aurora writer cluster endpoint | Prompt on app EC2 |
-| Aurora administrator username and password | Prompt on app EC2; not saved to the service environment |
-| Gmail sender address and App Password | Prompt on app EC2 |
-| Test inbox address | Prompt on app EC2 for a real OTP |
+| RDS MySQL instance endpoint (or Aurora writer endpoint) | Prompt on app EC2 |
+| RDS database administrator username and password | Prompt on app EC2; not saved to the service environment |
+| SMTP server, sender account, and password | Configure on the app EC2 after deployment for website OTP |
 | App EC2 private IPv4 address or private DNS | Prompt on web EC2 |
 | Public website hostname and certificate email | Prompt on web EC2 |
 | Web EC2 Elastic IP | DNS A record |
@@ -62,11 +61,11 @@ In **RDS → Create database**, choose **Amazon Aurora → Aurora MySQL-Compatib
 
 Do not import `db.sql` manually for a new deployment. The app EC2 script creates `ecommerce_db`, a separate application DB user with data access, and the tables/seed data. It skips the import when tables already exist. For an existing production database, back it up and prepare a reviewed migration rather than replaying seed data.
 
-## 5. Prepare DNS and Gmail
+## 5. Prepare DNS and SMTP credentials
 
 Create a DNS **A record** for a hostname such as `shop.example.com` pointing to the web EC2 Elastic IP. Wait for it to resolve before running the web script. Port 80 must be reachable from the internet for Let's Encrypt validation, and port 443 must be open for the site.
 
-For email OTP, enable **2-Step Verification** on the Gmail or Google Workspace sending account and generate an **App Password**. The app uses `smtp.gmail.com` on port `587` with STARTTLS. The app script prompts for the sender address, App Password, and an inbox for a test OTP. Google may not offer App Passwords on some managed or specially protected accounts; resolve that with the account administrator before deployment. Phone/SMS OTP has no provider in this application.
+Email OTP is a website runtime feature, not an EC2 deployment prerequisite. The app currently supports authenticated SMTP with STARTTLS on port `587`. Obtain the SMTP host, full sender address, and password or provider-specific app password from your mail provider. For a paid Zoho Mail organization, Zoho lists `smtppro.zoho.com:587`; confirm the exact server in that mailbox's Zoho configuration. Phone/SMS OTP has no provider in this application.
 
 ## 6. Clone this private repository on both EC2 instances
 
@@ -99,9 +98,9 @@ cd ~/Shopzy_Ecommerce
 sudo bash deploy/application_server.sh
 ```
 
-The script installs its packages, prompts for the Aurora writer endpoint and administrator credentials, generates an application DB password and Flask secret, creates `ecommerce_db` and the application DB user, imports the schema if empty, downloads the current RDS CA bundle, and writes `/etc/shopzy/shopzy.env` with mode `600`. It installs Gunicorn and the dedicated order worker as systemd services. It then prompts for a test inbox and invokes the app's email OTP endpoint. **Check that inbox**; a successful SMTP send alone does not prove inbox delivery.
+The script installs its packages, prompts for the RDS MySQL instance endpoint (or Aurora writer endpoint) and administrator credentials, generates an application DB password and Flask secret, creates `ecommerce_db` and the application DB user, imports the schema if empty, downloads the current RDS CA bundle, and writes `/etc/shopzy/shopzy.env` with mode `600`. It installs Gunicorn and the dedicated order worker as systemd services. SMTP is configured separately after the application is online. The installer does not ask for an email password or send an OTP.
 
-On a repeat run the script reuses its existing service configuration and asks for the administrator credentials and test inbox again. To troubleshoot on the app EC2:
+On a repeat run the script reuses its existing service configuration and asks for the administrator credentials again. To troubleshoot on the app EC2:
 
 ```bash
 sudo systemctl status shopzy-web shopzy-orders --no-pager
@@ -130,11 +129,31 @@ curl -I https://shop.example.com/
 
 Replace `shop.example.com` with your hostname.
 
+## Configure SMTP for website email OTP
+
+On the **app EC2**, edit the root-owned service environment file after the deployment script succeeds:
+
+```bash
+sudo nano /etc/shopzy/shopzy.env
+```
+
+Set `MAIL_SERVER` to your mail provider's SMTP host, `MAIL_PORT=587`, `MAIL_USERNAME` to the full sender mailbox address, and `MAIL_PASSWORD` to that mailbox's SMTP/app password. The file must remain mode `600`. For a paid Zoho Mail domain mailbox, Zoho documents `smtppro.zoho.com` with STARTTLS on port `587`; verify your own account's server settings. A Zoho Desk display address alone is not necessarily an SMTP mailbox credential.
+
+Restart the web application process so it reads the new settings:
+
+```bash
+sudo chmod 600 /etc/shopzy/shopzy.env
+sudo systemctl restart shopzy-web
+sudo systemctl status shopzy-web --no-pager
+```
+
+Then request an OTP from the public HTTPS login page using a registered email address and confirm that it arrives. Inspect `sudo journalctl -u shopzy-web -n 100 --no-pager` if delivery fails. The current application supports email OTP for login and password reset; signup currently creates an account without OTP verification.
+
 ## 9. Verify the storefront and OTP
 
 Open the HTTPS site and verify the homepage, images, product pages, signup, login, cart, checkout, and invoice download. For email OTP, sign up with an email inbox you control, log out, choose **Login with OTP instead**, and request a code for that registered email. The response must say `OTP sent to your email.` Enter the code from the inbox within 10 minutes and confirm login succeeds. Repeat through **Forgot password**.
 
-If mail fails, verify the Gmail App Password, outbound port 587, and app logs. The OTP route writes a code to the database before attempting delivery, so a database row by itself is not proof that mail arrived. Keep `/etc/shopzy/shopzy.env` out of Git. The Aurora administrator password is requested at the terminal and is not written to that service file.
+If mail fails, verify the provider's SMTP credentials, outbound port 587, and app logs. The OTP route writes a code to the database before attempting delivery, so a database row by itself is not proof that mail arrived. Keep `/etc/shopzy/shopzy.env` out of Git. The RDS administrator password is requested at the terminal and is not written to that service file.
 
 ## References
 
