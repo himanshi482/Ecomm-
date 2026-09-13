@@ -2,6 +2,7 @@
 """Read-only RDS and local Flask authentication diagnostics; never prints secrets."""
 import os
 import pathlib
+import subprocess
 import sys
 
 import mysql.connector
@@ -65,11 +66,13 @@ try:
 finally:
     db.close()
 
-service_env = pathlib.Path("/proc")
 try:
-    pid_text = pathlib.Path("/run/shopzy-web.pid").read_text().strip()
-    pid = int(pid_text)
-except (OSError, ValueError):
+    pid_text = subprocess.check_output(
+        ["systemctl", "show", "--property=MainPID", "--value", "shopzy-web"],
+        text=True,
+    ).strip()
+    pid = int(pid_text) or None
+except (OSError, ValueError, subprocess.CalledProcessError):
     pid = None
 if pid:
     try:
