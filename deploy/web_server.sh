@@ -45,5 +45,6 @@ certbot --nginx --non-interactive --agree-tos --email "$CERT_EMAIL" --redirect -
 nginx -t
 systemctl reload nginx
 curl -fsS --max-time 20 "https://$DOMAIN/" > /dev/null
+certbot renew --dry-run
 echo "Web tier deployed at https://$DOMAIN/ and connected to the application EC2."
 echo "Check HTTPS certificate renewal with: sudo certbot renew --dry-run"
