@@ -601,7 +601,7 @@ def login():
             session["is_admin"] = bool(user["is_admin"])
             cur.close(); db.close()
             flash("Welcome back!", "success")
-            return redirect(url_for("home"))
+            return redirect(url_for("admin_dashboard") if user["is_admin"] else url_for("home"))
 
     return render_template("login.html")
 
