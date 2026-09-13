@@ -20,7 +20,7 @@ if [[ -f "$ENV_FILE" ]]; then
     source "$ENV_FILE"
     set +a
 else
-    read -r -p "Aurora writer cluster endpoint: " DB_HOST < /dev/tty
+    read -r -p "RDS MySQL instance endpoint (or Aurora writer endpoint): " DB_HOST < /dev/tty
     read -r -p "Application DB username [shopzy_app]: " DB_USER < /dev/tty
     DB_USER="${DB_USER:-shopzy_app}"
     read -r -p "Gmail/Workspace sender address: " MAIL_USERNAME < /dev/tty
@@ -38,7 +38,7 @@ else
     MAIL_SENDER_NAME=ShopZy
 fi
 
-[[ "${DB_HOST:-}" =~ ^[A-Za-z0-9.-]+$ && "$DB_HOST" == *.* ]] || { echo "Invalid Aurora endpoint." >&2; exit 1; }
+[[ "${DB_HOST:-}" =~ ^[A-Za-z0-9.-]+$ && "$DB_HOST" == *.* ]] || { echo "Invalid RDS MySQL endpoint." >&2; exit 1; }
 [[ "${DB_USER:-}" =~ ^[A-Za-z0-9_]+$ ]] || { echo "DB username must use letters, digits, or underscore." >&2; exit 1; }
 [[ "${MAIL_USERNAME:-}" =~ ^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$ ]] || { echo "Invalid sender email." >&2; exit 1; }
 [[ "${MAIL_PASSWORD:-}" =~ ^[A-Za-z0-9]+$ ]] || { echo "A Gmail App Password is required." >&2; exit 1; }
@@ -52,8 +52,8 @@ if [[ ! -f "$DB_SSL_CA" ]]; then
     install -m 0644 "$ca_tmp" "$DB_SSL_CA"
 fi
 
-read -r -p "Aurora administrator username: " RDS_ADMIN_USER < /dev/tty
-read -r -s -p "Aurora administrator password (input hidden): " RDS_ADMIN_PASSWORD < /dev/tty
+read -r -p "RDS MySQL administrator username: " RDS_ADMIN_USER < /dev/tty
+read -r -s -p "RDS MySQL administrator password (input hidden): " RDS_ADMIN_PASSWORD < /dev/tty
 echo
 [[ "$RDS_ADMIN_USER" =~ ^[A-Za-z0-9_]+$ && -n "$RDS_ADMIN_PASSWORD" ]] || { echo "Administrator credentials are required." >&2; exit 1; }
 
@@ -71,7 +71,7 @@ unset RDS_ADMIN_PASSWORD
 app_mysql=(mariadb --host="$DB_HOST" --port=3306 --user="$DB_USER" --database=ecommerce_db --ssl-ca="$DB_SSL_CA" --ssl-verify-server-cert --batch --skip-column-names)
 MYSQL_PWD="$DB_PASSWORD" "${app_mysql[@]}" --execute="SELECT 1" | grep -qx 1
 required_tables=$(MYSQL_PWD="$DB_PASSWORD" "${app_mysql[@]}" --execute="SELECT COUNT(*) FROM information_schema.tables WHERE table_schema='ecommerce_db' AND table_name IN ('users','otp_codes','products','orders')")
-[[ "$required_tables" == 4 ]] || { echo "The Aurora schema is incomplete." >&2; exit 1; }
+[[ "$required_tables" == 4 ]] || { echo "The RDS MySQL schema is incomplete." >&2; exit 1; }
 
 install -d -m 0700 /etc/shopzy
 if [[ ! -f "$ENV_FILE" ]]; then
