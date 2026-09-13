@@ -1,119 +1,63 @@
-# ShopZy — Full Deployment Guide (Phase 1 + Phase 2)
+# ShopZy three-tier deployment
 
-Run these commands in order, on your EC2 instance, connected via PuTTY.
-Security group ports needed: 22 (SSH), 80 (HTTP), 3306 (MySQL), 5000 (custom, for testing).
+This deployment uses a public Nginx web server, a private Python application server, and a private Amazon Aurora MySQL cluster. Nginx serves `static/` and proxies dynamic requests to Gunicorn/Flask. Only the application server connects to Aurora.
 
-## 1. Update the system
-```
-sudo apt update
-sudo apt upgrade -y
-```
+## Network and access
 
-## 2. Install required software
-```
-sudo apt install -y python3-venv python3-pip unzip mysql-server nginx
-```
+- Put Nginx in a public subnet. Allow inbound 80/443 from users and SSH only from your management network.
+- Put the application server in a private subnet. Allow inbound TCP 8000 **only from the Nginx security group**. Allow outbound TCP 3306 to Aurora and outbound SMTP as needed.
+- Put Aurora MySQL in private database subnets. Allow inbound TCP 3306 **only from the application server security group**. Use the Aurora **writer cluster endpoint** for `DB_HOST`.
+- Configure HTTPS on Nginx or a trusted load balancer before production use. If TLS terminates at a load balancer, configure its forwarded-protocol handling deliberately; do not expose Gunicorn directly to the internet.
+- Store application secrets in a root-readable environment file or a secret manager, never in Git. Use a strong shared `SECRET_KEY` on every app instance.
 
-## 3. Upload the project zip to the server
-Use WinSCP (or the vsftpd method from your notes) to copy `techmspire-v2.zip`
-into your home folder on the EC2 instance (e.g. `/home/ubuntu/`).
+## 1. Prepare Aurora
 
-## 4. Unzip and enter the project folder
-```
-cd ~
-unzip techmspire-v2.zip
-cd techmspire-v2
-```
+Create an Aurora MySQL-compatible cluster, record its writer endpoint, and import `db.sql` as the database administrator. The script creates `ecommerce_db`, tables, and demo seed data; it no longer creates a localhost user with a fixed password. It is intended for a **new database**, not as a migration for existing production data.
 
-## 5. Set up MySQL
-```
-sudo mysql -u root -p < db.sql
-```
-This creates the `ecommerce_db` database, all tables, sample products, and the
-`techmspire` MySQL user. Then verify it:
-```
-sudo mysql -u root -p
-SHOW DATABASES;
-USE ecommerce_db;
-SHOW TABLES;
-SELECT * FROM products LIMIT 5;
-exit
-```
+Create a separate least-privilege application user on Aurora with access to `ecommerce_db`. Restrict its host scope to the application subnet or use a security-group-controlled connection. Record the user and password securely. Obtain the current Amazon RDS CA bundle on the app host and set `DB_SSL_CA` to its path. The application enables certificate and hostname verification when that setting is present.
 
-## 6. Python environment
-```
+For existing MySQL data, take a backup and use a reviewed migration and import plan instead of replaying the seed script.
+
+## 2. Prepare the private application server
+
+Install Python 3, `python3-venv`, and system packages required by the pinned Python dependencies. Deploy the repository under `/opt/shopzy`, create a `shopzy` service account, then run:
+
+```sh
+cd /opt/shopzy
 python3 -m venv venv
-source venv/bin/activate
-pip install -r requirements.txt
+venv/bin/pip install -r requirements.txt
+sudo mkdir -p /etc/shopzy
+sudo cp .env.example /etc/shopzy/shopzy.env
+sudo chmod 600 /etc/shopzy/shopzy.env
 ```
 
-## 7. Configure environment variables
-```
-cp .env.example .env
-nano .env
-```
-Fill in:
-- `DB_PASSWORD` — same password you set in `db.sql`
-- `SECRET_KEY` — any random string
-- `MAIL_USERNAME` / `MAIL_PASSWORD` — your Gmail address + App Password
-  (generate at https://myaccount.google.com/apppasswords)
+Edit `/etc/shopzy/shopzy.env`: set `SECRET_KEY`, the Aurora writer endpoint, database credentials, `DB_SSL_CA`, and SMTP credentials if email is required. Leave `SESSION_COOKIE_SECURE=true` when serving users over HTTPS. Never use the example values as production credentials.
 
-Save with `Ctrl+O`, `Enter`, then exit with `Ctrl+X`.
+Install the two service units from `deploy/` into `/etc/systemd/system/`, then run:
 
-## 8. Make yourself an admin (for the demo)
-Sign up on the site once first (so your user row exists), then run:
+```sh
+sudo systemctl daemon-reload
+sudo systemctl enable --now shopzy-web shopzy-orders
+sudo systemctl status shopzy-web shopzy-orders
 ```
-sudo mysql -u root -p
-USE ecommerce_db;
-UPDATE users SET is_admin = TRUE WHERE email = 'your-email@example.com';
-exit
-```
-Now log out and log back in on the site — you'll see an "Admin" link in the nav.
 
-## 9. Quick test run (before Nginx)
-```
-python3 app.py
-```
-Visit `http://<your-EC2-public-IP>:5000` in a browser. If the homepage loads
-with products, everything is working. Stop it with `Ctrl+C`.
+Gunicorn listens on private TCP port 8000. `shopzy-orders` runs the order progression loop separately. The worker uses an Aurora advisory lock so simultaneous workers do not advance an order twice, but deploy one worker service as the normal configuration.
 
-## 10. Set up Nginx as a reverse proxy
-```
-sudo cp techmspire.conf /etc/nginx/sites-available/
-sudo ln -s /etc/nginx/sites-available/techmspire.conf /etc/nginx/sites-enabled/
-sudo rm -f /etc/nginx/sites-enabled/default
+## 3. Prepare the public Nginx web server
+
+Install Nginx. Deploy the same repository revision's `static/` directory to `/var/www/shopzy/static/`. In `techmspire.conf`, replace `10.0.2.10` with the private application-server IP or private DNS name. Install that file as an Nginx site and validate it:
+
+```sh
+sudo cp techmspire.conf /etc/nginx/sites-available/shopzy.conf
+sudo ln -s /etc/nginx/sites-available/shopzy.conf /etc/nginx/sites-enabled/shopzy.conf
 sudo nginx -t
-sudo systemctl restart nginx
-sudo systemctl status nginx
-```
-`nginx -t` should say "syntax is ok" — if it errors, re-check step 10 before continuing.
-
-## 11. Copy static files where Nginx expects them
-```
-sudo mkdir -p /var/www/html/static
-sudo cp -r static/* /var/www/html/static/
+sudo systemctl reload nginx
 ```
 
-## 12. Run the app with Gunicorn (production server)
-```
-source venv/bin/activate
-gunicorn --bind 127.0.0.1:5000 app:app --daemon
-```
-`--daemon` keeps it running in the background even after you close PuTTY.
+Configure a real hostname and HTTPS certificate in Nginx (or terminate TLS at a trusted load balancer). The supplied site listens on port 80 as a deployment starting point; do not use HTTP for customer logins or checkout in production. If Nginx terminates TLS, set the HTTPS server block's `X-Forwarded-Proto` header to `$scheme`.
 
-## 13. Final check
-Visit `http://<your-EC2-public-IP>` (no `:5000` needed now — Nginx forwards
-port 80 to Gunicorn on port 5000). Test: browse products, sign up, login,
-add to cart, checkout, and (as admin) visit `/admin`.
+## 4. Verify
 
-## To restart the app after any code change
-```
-pkill gunicorn
-cd ~/techmspire-v2
-source venv/bin/activate
-gunicorn --bind 127.0.0.1:5000 app:app --daemon
-```
+From the application server, confirm it can reach Aurora on port 3306 and that `shopzy-web` logs show a successful startup. From the Nginx server, test the private Gunicorn address on port 8000 and check `nginx -t`. Through the public HTTPS endpoint, test homepage and static assets, signup/login, cart, checkout, admin pages, PDF invoice generation, and email flows. Check that only one order progression event appears per status transition.
 
-## Test coupon codes (already in the database)
-- `WELCOME10` → 10% off
-- `TECH20` → 20% off
+Do not open MySQL or Gunicorn ports to the public internet. Review AWS security groups, backups, Aurora failover, and monitoring before cutover.
