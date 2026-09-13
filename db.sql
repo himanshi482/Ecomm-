@@ -1,15 +1,11 @@
 -- ============================================================
 -- ShopZy Store v2 — Database Schema
--- Run as: sudo mysql -u root -p < db.sql
+-- Import into a new Aurora MySQL database as an administrator.
 -- ============================================================
 
 CREATE DATABASE IF NOT EXISTS ecommerce_db
   CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
 USE ecommerce_db;
-
-CREATE USER IF NOT EXISTS 'techmspire'@'localhost' IDENTIFIED BY 'ChangeThisPassword123!';
-GRANT ALL PRIVILEGES ON ecommerce_db.* TO 'techmspire'@'localhost';
-FLUSH PRIVILEGES;
 
 -- ---------------------------------------------------------------
 -- Users
@@ -71,12 +67,12 @@ CREATE TABLE IF NOT EXISTS products (
     rating DECIMAL(2,1) DEFAULT 4.0,
     rating_count INT DEFAULT 0,
     is_bestseller BOOLEAN DEFAULT FALSE,
+    vendor_id INT NULL,
+    view_count INT DEFAULT 0,
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     INDEX idx_category (category)
 );
 
--- Safe to re-run: adds the column if this script is run again on an existing database
-ALTER TABLE products ADD COLUMN IF NOT EXISTS features TEXT AFTER description;
 
 CREATE TABLE IF NOT EXISTS reviews (
     id INT AUTO_INCREMENT PRIMARY KEY,
@@ -134,10 +130,6 @@ CREATE TABLE IF NOT EXISTS orders (
     FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
 );
 
--- Safe to re-run on an existing database
-ALTER TABLE orders ADD COLUMN IF NOT EXISTS estimated_delivery DATE;
-ALTER TABLE orders ADD COLUMN IF NOT EXISTS return_reason TEXT;
-ALTER TABLE orders ADD COLUMN IF NOT EXISTS return_requested_at TIMESTAMP NULL;
 
 CREATE TABLE IF NOT EXISTS order_items (
     id INT AUTO_INCREMENT PRIMARY KEY,
@@ -171,8 +163,6 @@ CREATE TABLE IF NOT EXISTS vendors (
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 );
 
-ALTER TABLE products ADD COLUMN IF NOT EXISTS vendor_id INT NULL;
-ALTER TABLE products ADD COLUMN IF NOT EXISTS view_count INT DEFAULT 0;
 
 CREATE TABLE IF NOT EXISTS coupons (
     id INT AUTO_INCREMENT PRIMARY KEY,
