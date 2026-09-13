@@ -2,7 +2,6 @@ import os
 import random
 import smtplib
 import string
-import threading
 import time
 from datetime import datetime, timedelta
 from email.mime.text import MIMEText
@@ -13,6 +12,7 @@ import mysql.connector.pooling
 from flask import Flask, render_template, request, redirect, url_for, session, flash, jsonify, send_file
 from werkzeug.security import generate_password_hash, check_password_hash
 from dotenv import load_dotenv
+from werkzeug.middleware.proxy_fix import ProxyFix
 from reportlab.lib.pagesizes import A4
 from reportlab.lib import colors
 from reportlab.lib.units import mm
@@ -23,14 +23,24 @@ import io
 load_dotenv()
 
 app = Flask(__name__)
-app.secret_key = os.environ.get("SECRET_KEY", "dev-secret-change-me")
+app.secret_key = os.environ["SECRET_KEY"]
+# Trust the single Nginx proxy so secure cookies and generated URLs use HTTPS.
+app.wsgi_app = ProxyFix(app.wsgi_app, x_for=1, x_proto=1)
 
 DB_CONFIG = {
-    "host": os.environ.get("DB_HOST", "localhost"),
-    "user": os.environ.get("DB_USER", "techmspire"),
-    "password": os.environ.get("DB_PASSWORD", "ChangeThisPassword123!"),
-    "database": os.environ.get("DB_NAME", "ecommerce_db"),
+    "host": os.environ["DB_HOST"],
+    "port": int(os.environ.get("DB_PORT", "3306")),
+    "user": os.environ["DB_USER"],
+    "password": os.environ["DB_PASSWORD"],
+    "database": os.environ["DB_NAME"],
 }
+if os.environ.get("DB_SSL_CA"):
+    DB_CONFIG.update(
+        ssl_ca=os.environ["DB_SSL_CA"],
+        ssl_verify_cert=True,
+        ssl_verify_identity=True,
+    )
+app.config["SESSION_COOKIE_SECURE"] = os.environ.get("SESSION_COOKIE_SECURE", "true").lower() == "true"
 
 MAIL_CONFIG = {
     "server": os.environ.get("MAIL_SERVER", "smtp.gmail.com"),
@@ -103,20 +113,31 @@ def _advance_step(db, from_status, to_status):
 
 
 def run_order_progression():
+    """Run in a dedicated worker. A database lock prevents duplicate jobs."""
     while True:
+        db = None
+        lock_acquired = False
         try:
             db = get_db()
-            _advance_step(db, "Placed", "Shipped")
-            _advance_step(db, "Shipped", "Delivered")
-            db.close()
+            cur = db.cursor()
+            cur.execute("SELECT GET_LOCK('shopzy_order_progression', 0)")
+            lock_acquired = cur.fetchone()[0] == 1
+            cur.close()
+            if lock_acquired:
+                _advance_step(db, "Placed", "Shipped")
+                _advance_step(db, "Shipped", "Delivered")
         except Exception as e:
             print(f"[ORDER TRACKING] scheduler error: {e}")
+        finally:
+            if db is not None:
+                try:
+                    if lock_acquired:
+                        cur = db.cursor()
+                        cur.execute("SELECT RELEASE_LOCK('shopzy_order_progression')")
+                        cur.close()
+                finally:
+                    db.close()
         time.sleep(20)
-
-
-# Only start one background thread, even when Flask's debug reloader spawns a subprocess
-if not app.debug or os.environ.get("WERKZEUG_RUN_MAIN") == "true":
-    threading.Thread(target=run_order_progression, daemon=True).start()
 
 
 def login_required(f):
@@ -1174,4 +1195,4 @@ def page_not_found(e):
 
 
 if __name__ == "__main__":
-    app.run(debug=True, host="0.0.0.0", port=5000)
+    app.run(debug=False, host="127.0.0.1", port=5000)
