@@ -2,6 +2,16 @@
 
 This deployment uses a public Nginx web server, a private Python application server, and a private Amazon Aurora MySQL cluster. Nginx serves `static/` and proxies dynamic requests to Gunicorn/Flask. Only the application server connects to Aurora.
 
+## One-shot EC2 scripts (Ubuntu)
+
+Both scripts run from a checkout of the **same repository revision** on their respective EC2 instances. They install packages, copy files, configure services, and verify the upstream connection. Run the application script first, then the web script. AWS VPC subnets, security groups, Aurora cluster, and HTTPS certificates must already be provisioned.
+
+1. Create a root-owned `/etc/shopzy/shopzy.env` on the **application EC2** from `.env.example` and fill in `SECRET_KEY`, Aurora writer `DB_HOST`, `DB_USER`, `DB_PASSWORD`, and `DB_NAME=ecommerce_db`. Set `DB_SSL_CA=/etc/ssl/certs/global-bundle.pem`; the script downloads the official RDS bundle if it is absent. Set the file mode to 600. Create the `DB_USER` on Aurora with access to `ecommerce_db` before running. Keep Aurora administrator credentials out of this service environment file.
+2. Run `sudo bash deploy/application_server.sh` on the **application EC2**. It prompts for the Aurora administrator credentials unless `RDS_ADMIN_USER` and `RDS_ADMIN_PASSWORD` are supplied in its process environment. It imports `db.sql` only when `ecommerce_db` has no tables, checks the app user's TLS connection, and starts Gunicorn and the order worker. Set `CONFIG_FILE` if the environment file is elsewhere.
+3. Run `sudo APP_HOST=<application-private-IP> bash deploy/web_server.sh` on the **web EC2**. Set `APP_PORT` if Gunicorn does not use 8000. It installs Nginx, copies `static/`, configures the private upstream, and checks connectivity through Nginx.
+
+The scripts exit on failed connections. They do not create the Aurora cluster, configure AWS security groups, migrate existing data, or install a production HTTPS certificate. The application script skips the demo seed import when it detects existing tables; use a reviewed migration for an existing database.
+
 ## Network and access
 
 - Put Nginx in a public subnet. Allow inbound 80/443 from users and SSH only from your management network.
