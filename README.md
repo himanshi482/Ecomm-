@@ -3,6 +3,7 @@
 ShopZy uses Flask/Gunicorn, Jinja HTML templates, CSS, JavaScript, Hostinger SMTP for email OTP, and Amazon RDS for MySQL. Its storefront layout and application features are unchanged by the three-tier deployment.
 
 ## Current three-tier layout
+**Create Two Ec2 Instances web-01 and app-01. Create RDS Mysql database instance and connect it with app-01**
 
 ```text
 Browser -- HTTP :80 --> web EC2 (Nginx)
@@ -23,11 +24,14 @@ Keep the web EC2 public IP stable with an Elastic IP if you plan to publish a DN
 
 Clone `https://github.com/Weltsphere-Technologies-Pvt-Ltd/Shopzy_Ecommerce.git` on both instances using an authorized GitHub credential or read-only deploy key. Do not put a GitHub token or any production password in the repository.
 
+git clone https://github.com/Weltsphere-Technologies-Pvt-Ltd/Shopzy_Ecommerce.git
+
 ## App EC2 and RDS setup
 
 On the **app EC2**:
 
 ```bash
+git clone https://github.com/Weltsphere-Technologies-Pvt-Ltd/Shopzy_Ecommerce.git
 cd ~/Shopzy_Ecommerce
 sudo bash deployment/three-tier/app/scripts/setup-app-complete.sh
 ```
@@ -55,6 +59,7 @@ For a later code fix without reimporting RDS, use `sudo bash deployment/three-ti
 On the **web EC2**:
 
 ```bash
+git clone https://github.com/Weltsphere-Technologies-Pvt-Ltd/Shopzy_Ecommerce.git
 cd ~/Shopzy_Ecommerce
 sudo bash deployment/three-tier/web/scripts/setup-web-complete.sh
 ```
