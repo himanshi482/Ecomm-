@@ -8,6 +8,29 @@ SOURCE_DIR="${SOURCE_DIR:-$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)}"
 ENV_FILE=/etc/shopzy/shopzy.env
 [[ -f "$SOURCE_DIR/app.py" && -f "$SOURCE_DIR/db.sql" && -f "$SOURCE_DIR/order_worker.py" && -f "$SOURCE_DIR/deploy/provision_admin.py" && -f "$SOURCE_DIR/deploy/diagnose_auth.py" ]] || { echo "Run from a complete repository checkout." >&2; exit 1; }
 
+# Apply application-code fixes on an installed EC2 without provisioning RDS again.
+if [[ "${1:-}" == "--update-code" ]]; then
+    [[ -f "$ENV_FILE" && -x /opt/shopzy/venv/bin/python ]] || { echo "Install the application first." >&2; exit 1; }
+    install -m 0644 "$SOURCE_DIR/app.py" /opt/shopzy/app.py
+    install -m 0644 "$SOURCE_DIR/order_worker.py" /opt/shopzy/order_worker.py
+    systemctl restart shopzy-web shopzy-orders
+    app_ready=false
+    for attempt in {1..20}; do
+        if curl -fsS --max-time 3 http://127.0.0.1:8000/ > /dev/null; then
+            app_ready=true
+            break
+        fi
+        sleep 1
+    done
+    [[ "$app_ready" == true ]] || { echo "Gunicorn did not become ready." >&2; exit 1; }
+    worker_pid=$(systemctl show --property=MainPID --value shopzy-orders)
+    [[ "$worker_pid" =~ ^[1-9][0-9]*$ ]] || { echo "Order worker is not running." >&2; exit 1; }
+    sleep 8
+    [[ "$(systemctl show --property=MainPID --value shopzy-orders)" == "$worker_pid" ]] || { echo "Order worker restarted; inspect sudo journalctl -u shopzy-orders -n 80 --no-pager" >&2; exit 1; }
+    echo "Application code updated. Web and order worker services are running."
+    exit 0
+fi
+
 provision_shopzy_admin() {
     read -r -s -p "New ShopZy admin login password (input hidden): " admin_password < /dev/tty
     echo
