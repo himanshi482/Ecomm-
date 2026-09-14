@@ -141,7 +141,7 @@ sudo systemctl status nginx --no-pager
 sudo ss -lntp | grep ':80'
 curl -I --max-time 10 http://127.0.0.1/
 curl -I --max-time 10 http://APP_PRIVATE_IP:8000/
-sudo grep -E 'listen 80|server APP_PRIVATE_IP:8000' /etc/nginx/sites-available/shopzy.conf
+sudo grep -E 'listen 80|server [^;]+:8000' /etc/nginx/sites-available/shopzy.conf
 ```
 
 Replace `APP_PRIVATE_IP` in the two commands above with app-01's actual private address. The Nginx config must show that same address as the upstream and `listen 80 default_server`.
