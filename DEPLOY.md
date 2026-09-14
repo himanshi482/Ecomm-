@@ -1,46 +1,57 @@
-# ShopZy: two public EC2 instances and private Aurora MySQL
+# ShopZy deployment on EC2 and private RDS MySQL
 
-The application UI is unchanged. Deploy from the same repository revision on two Ubuntu EC2 instances: one public web EC2 running Nginx and one public app EC2 running Gunicorn/Flask. Aurora MySQL stays private. Nginx connects to the **private** IP or DNS of the app EC2, even though the app EC2 also has a public IP.
+The current deployment uses HTTP port 80 on a public web EC2, Gunicorn port 8000 on a separate app EC2, and a private Amazon RDS MySQL instance on port 3306. Hostinger SMTP sends website login/reset OTP over SSL port 465. Storefront templates and static assets are unchanged.
 
-## AWS prerequisites
+## AWS preparation
 
-1. Create a VPC with an internet gateway and public subnets for both EC2 instances. Give each EC2 a public IPv4 address. An Elastic IP is recommended for the web EC2.
-2. Create an Aurora MySQL-compatible cluster in a DB subnet group with private subnets in at least two Availability Zones. Set public access to **No**. Record the writer cluster endpoint and administrator credentials. The app script creates `ecommerce_db`, an application user, and tables; do not pre-import `db.sql`.
-3. Set security groups:
-   - Web EC2: inbound 80 and 443 from users, 22 only from your management IP.
-   - App EC2: inbound 8000 only from the web EC2 security group, 22 only from your management IP.
-   - Aurora: inbound 3306 only from the app EC2 security group.
-   - App EC2: allow outbound 3306 to Aurora, 587 to Gmail, and internet access for packages, GitHub, and the RDS CA bundle.
-4. Point a DNS A record for the website hostname at the web EC2's public/Elastic IP. Ports 80 and 443 must be reachable for HTTPS certificate issuance.
-5. Obtain a Gmail or Google Workspace **App Password** for the sender account after enabling 2-Step Verification. The app sends email OTP through `smtp.gmail.com:587`. The OTP test recipient must be an inbox you can inspect.
-6. Clone this private repository on **both** EC2 instances, using a read-only GitHub deploy key or other authorized GitHub credential. Run the scripts from each clone.
+1. Put both EC2 instances and the RDS instance in one VPC. RDS must have Public access set to No.
+2. Allow the web EC2 to receive TCP 80. Permit the web EC2 to reach the app's **private** IP on TCP 8000. Permit the app EC2 to reach RDS on TCP 3306 and Hostinger SMTP on TCP 465. The scripts do not modify security groups.
+3. Record the RDS endpoint, RDS master username/password, app EC2 private IP, and web EC2 public IP.
+4. For a stable DNS hostname, associate an Elastic IP with the web EC2 and point the hostname's A record to it. DNS is optional for public-IP access.
 
-## Run the app script first
+## Install the app tier and database
 
-On the **app EC2**:
+Clone the private repository on the app EC2 using a deploy key or authorized GitHub credential:
+
+```bash
+git clone https://github.com/Weltsphere-Technologies-Pvt-Ltd/Shopzy_Ecommerce.git
+cd Shopzy_Ecommerce
+sudo bash deployment/three-tier/app/scripts/setup-app-complete.sh
+```
+
+Enter the RDS endpoint and master credentials when prompted. The script creates `ecommerce_db`, a limited `shopzy_app` MySQL user, and tables/seed data if the database is empty. It downloads the AWS RDS CA bundle and verifies TLS connectivity. It also installs Gunicorn and the order worker.
+
+If prompted to configure Hostinger SMTP and the ShopZy admin account, choose Y and enter the mailbox password and a separate new ShopZy admin password. For HTTP-only login sessions:
+
+```bash
+sudo bash deployment/three-tier/app/scripts/setup-app-complete.sh --http-only
+sudo bash deployment/three-tier/app/scripts/diagnose-auth.sh
+sudo systemctl status shopzy-web shopzy-orders --no-pager
+curl -I http://127.0.0.1:8000/
+```
+
+The diagnostic checks RDS TLS, key tables, the admin row and password hash, and local admin login without printing passwords. The worker should remain running across its 20-second order-progression cycle.
+
+## Install the web tier
+
+Clone the repository on the web EC2, then run:
 
 ```bash
 cd Shopzy_Ecommerce
-sudo bash deploy/application_server.sh
+sudo bash deployment/three-tier/web/scripts/setup-web-complete.sh
 ```
 
-The script prompts for the Aurora writer endpoint, desired application DB username, Gmail sender and App Password, Aurora administrator credentials, and an email address for a real test OTP. It generates a database password and Flask secret, creates the database and application user, imports `db.sql` only if there are no tables, writes `/etc/shopzy/shopzy.env` with mode 600, installs dependencies, starts the Gunicorn and order-worker services, and invokes the OTP endpoint. Check the test inbox. On a repeat run, it reuses the existing app configuration and prompts for the administrator and test email again.
-
-## Run the web script second
-
-On the **web EC2**:
+Enter the app EC2 **private** IP, port 8000, and optionally a public hostname. For public-IP-only access, press Enter at the hostname prompt. The script configures Nginx on port 80, serves `/static/`, and proxies all other requests to Gunicorn. It disables the default Nginx site and checks the resulting ShopZy page.
 
 ```bash
-cd Shopzy_Ecommerce
-sudo bash deploy/web_server.sh
+sudo nginx -t
+curl -I http://127.0.0.1/
 ```
 
-The script prompts for the app EC2 **private** IP/DNS and port (default 8000), the public website hostname, and a certificate contact email. It installs Nginx, copies static assets, configures the reverse proxy, obtains a Let's Encrypt certificate through Certbot, redirects HTTP to HTTPS, and checks the public HTTPS endpoint.
+From another computer, open `http://WEB_PUBLIC_IP/`, `/login`, and `/vendor/login`. Customer OTP requires an existing customer email account. The admin uses the Admin tab at `/login`; a vendor must sign up separately and be approved at `/admin/vendors`.
 
-## Verify
+## Later code updates
 
-Open the HTTPS website. Sign up with an email inbox you control, log out, choose **Login with OTP instead**, and request a code for the registered email. The response should say `OTP sent to your email.` Enter the received code within 10 minutes and confirm login works. Test **Forgot password** in the same way. Phone/SMS OTP is not configured.
+After pulling a new revision on the app EC2, run `sudo bash deployment/three-tier/app/scripts/setup-app-complete.sh --update-code`. This updates the deployed Python files and restarts the app and order worker without reimporting RDS. The web EC2 script can be rerun to refresh Nginx and static assets. `--configure-admin` resets the ShopZy admin account without changing SMTP.
 
-If a deployment step fails, inspect the messages printed by the script. For service logs on the app EC2, run `sudo journalctl -u shopzy-web -u shopzy-orders -n 100 --no-pager`. For Nginx validation on the web EC2, run `sudo nginx -t`. Confirm the web security group can reach the app's private port 8000 and the app security group can reach Aurora port 3306 and Gmail port 587.
-
-The scripts assume the AWS resources, website DNS, and Gmail App Password already exist. They do not create EC2 instances, the Aurora cluster, security groups, or DNS records. Existing production databases require a reviewed migration; the script skips importing seed data when it sees existing tables.
+HTTP-only deployment leaves traffic and session cookies unencrypted in transit. When TLS is enabled later, update the web Nginx configuration and set `SESSION_COOKIE_SECURE=true` in `/etc/shopzy/shopzy.env`, then restart `shopzy-web`.
