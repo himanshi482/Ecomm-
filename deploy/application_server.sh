@@ -184,7 +184,15 @@ systemctl enable shopzy-web shopzy-orders
 systemctl restart shopzy-web shopzy-orders
 systemctl is-active --quiet shopzy-web
 systemctl is-active --quiet shopzy-orders
-curl -fsS --max-time 15 http://127.0.0.1:8000/ > /dev/null
+app_ready=false
+for attempt in {1..20}; do
+    if curl -fsS --max-time 3 http://127.0.0.1:8000/ > /dev/null; then
+        app_ready=true
+        break
+    fi
+    sleep 1
+done
+[[ "$app_ready" == true ]] || { echo "Gunicorn did not become ready. Inspect: sudo journalctl -u shopzy-web -n 80 --no-pager" >&2; exit 1; }
 
 echo "Application deployed. Gunicorn is listening on port 8000."
 read -r -p "Configure Hostinger SMTP and create admin account now? [Y/n]: " configure_now < /dev/tty
