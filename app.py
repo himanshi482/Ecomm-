@@ -140,10 +140,18 @@ def run_order_progression():
                 try:
                     if lock_acquired:
                         cur = db.cursor()
-                        cur.execute("SELECT RELEASE_LOCK('shopzy_order_progression')")
-                        cur.close()
+                        try:
+                            cur.execute("SELECT RELEASE_LOCK('shopzy_order_progression')")
+                            cur.fetchone()  # Consume the result before closing this cursor.
+                        finally:
+                            cur.close()
+                except Exception as e:
+                    print(f"[ORDER TRACKING] lock release error: {e}")
                 finally:
-                    db.close()
+                    try:
+                        db.close()
+                    except Exception as e:
+                        print(f"[ORDER TRACKING] connection close error: {e}")
         time.sleep(20)
 
 
