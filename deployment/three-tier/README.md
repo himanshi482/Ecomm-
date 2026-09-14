@@ -25,3 +25,15 @@ Enter the ShopZy admin login password at the hidden prompt. The script checks th
 ## Web public IP
 
 The web setup script serves the storefront over HTTP on the web EC2's public IP and serves the hostname through Nginx/HTTPS. It disables the old default Nginx site and a stale `shopzy-canonical.conf` redirect from the reverted version. It checks locally that both the domain virtual host and the IP virtual host return ShopZy. Use the public IP to view the storefront; use the HTTPS hostname for login because ShopZy's session cookie is Secure.
+
+## Update an installed app without touching RDS
+
+For a repository code fix on the app EC2, run:
+
+```bash
+cd ~/Shopzy_Ecommerce
+git pull origin main
+sudo bash deployment/three-tier/app/scripts/setup-app-complete.sh --update-code
+```
+
+This updates the deployed Python files, restarts Gunicorn and the order worker, checks the homepage, and confirms the worker remains running. It does not import SQL or prompt for database or SMTP credentials.
