@@ -151,7 +151,7 @@ else
     DB_PORT=3306
     DB_NAME=ecommerce_db
     DB_SSL_CA=/etc/ssl/certs/global-bundle.pem
-    SESSION_COOKIE_SECURE=true
+    SESSION_COOKIE_SECURE=false
     # SMTP credentials are configured separately for website OTP delivery.
     MAIL_SERVER=smtp.hostinger.com
     MAIL_PORT=465
@@ -205,7 +205,7 @@ DB_USER=$DB_USER
 DB_PASSWORD=$DB_PASSWORD
 DB_NAME=ecommerce_db
 DB_SSL_CA=$DB_SSL_CA
-SESSION_COOKIE_SECURE=true
+SESSION_COOKIE_SECURE=false
 MAIL_SERVER=smtp.hostinger.com
 MAIL_PORT=465
 MAIL_USERNAME=$MAIL_USERNAME
