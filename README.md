@@ -31,8 +31,8 @@ git clone https://github.com/Weltsphere-Technologies-Pvt-Ltd/Shopzy_Ecommerce.gi
 On the **app EC2**:
 
 ```bash
-git clone https://github.com/Weltsphere-Technologies-Pvt-Ltd/Shopzy_Ecommerce.git
-cd ~/Shopzy_Ecommerce
+git clone https://github.com/Weltsphere-Technologies-Pvt-Ltd/Shopzy_Ecommerce_Three_Tier.git
+cd ~/Shopzy_Ecommerce_Three_Tier
 sudo bash deployment/three-tier/app/scripts/setup-app-complete.sh
 ```
 
@@ -59,8 +59,8 @@ For a later code fix without reimporting RDS, use `sudo bash deployment/three-ti
 On the **web EC2**:
 
 ```bash
-git clone https://github.com/Weltsphere-Technologies-Pvt-Ltd/Shopzy_Ecommerce.git
-cd ~/Shopzy_Ecommerce
+git clone https://github.com/Weltsphere-Technologies-Pvt-Ltd/Shopzy_Ecommerce_Three_Tier.git
+cd ~/Shopzy_Ecommerce_Three_Tier
 sudo bash deployment/three-tier/web/scripts/setup-web-complete.sh
 ```
 
