@@ -1,4 +1,4 @@
-# ShopZy Ecommerce
+# ShopZy Ecommerce_Three_Tier
 
 ShopZy uses Flask/Gunicorn, Jinja HTML templates, CSS, JavaScript, Hostinger SMTP for email OTP, and Amazon RDS for MySQL. Its storefront layout and application features are unchanged by the three-tier deployment.
 
