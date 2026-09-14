@@ -84,4 +84,5 @@ The admin account uses the Admin tab at `/login` and the ShopZy admin password s
 Keep `/etc/shopzy/shopzy.env` and all RDS, SMTP, admin, and GitHub credentials out of Git. For errors, inspect `sudo journalctl -u shopzy-web -u shopzy-orders -n 100 --no-pager` on the app EC2 and `sudo nginx -T` on the web EC2.
 
 **For Testing of application, First Create Customer Account --> Test all Features --> Create Vendor Account --> Login to Admin Account and approve the Vendor account.**
+
 See the [complete deployment runbook](DEPLOY.md), [three-tier deployment notes](deployment/three-tier/README.md), [app script](deploy/application_server.sh), and [web script](deploy/web_server.sh).
