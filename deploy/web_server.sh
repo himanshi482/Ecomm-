@@ -44,6 +44,13 @@ curl -fsS --max-time 15 "http://$APP_HOST:$APP_PORT/" > /dev/null || {
     echo "Cannot reach the app. Check shopzy-web and the app EC2 port $APP_PORT." >&2
     exit 1
 }
-page=$(curl -fsS --max-time 15 -H "Host: 127.0.0.1" http://127.0.0.1/)
-[[ "$page" == *ShopZy* ]] || { echo "Nginx returned a page other than ShopZy. Inspect sudo nginx -T." >&2; exit 1; }
+page_ready=false
+for attempt in {1..10}; do
+    if page=$(curl -fsS --max-time 5 -H "Host: 127.0.0.1" http://127.0.0.1/) && [[ "$page" == *ShopZy* ]]; then
+        page_ready=true
+        break
+    fi
+    sleep 1
+done
+[[ "$page_ready" == true ]] || { echo "Nginx did not serve ShopZy. Inspect sudo nginx -T." >&2; exit 1; }
 echo "Web tier serves ShopZy over HTTP port 80."
