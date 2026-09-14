@@ -8,6 +8,31 @@ SOURCE_DIR="${SOURCE_DIR:-$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)}"
 ENV_FILE=/etc/shopzy/shopzy.env
 [[ -f "$SOURCE_DIR/app.py" && -f "$SOURCE_DIR/db.sql" && -f "$SOURCE_DIR/order_worker.py" && -f "$SOURCE_DIR/deploy/provision_admin.py" && -f "$SOURCE_DIR/deploy/diagnose_auth.py" ]] || { echo "Run from a complete repository checkout." >&2; exit 1; }
 
+# Enable login sessions for a temporary HTTP-only deployment.
+if [[ "${1:-}" == "--http-only" ]]; then
+    [[ -f "$ENV_FILE" && "$(stat -c %a "$ENV_FILE")" == 600 ]] || { echo "Install the application first." >&2; exit 1; }
+    python3 - "$ENV_FILE" <<'PY'
+import os, pathlib, sys
+path = pathlib.Path(sys.argv[1])
+lines = [line for line in path.read_text().splitlines()
+         if line.split("=", 1)[0] != "SESSION_COOKIE_SECURE"]
+lines.append("SESSION_COOKIE_SECURE=false")
+with path.open("w") as out:
+    out.write("\n".join(lines) + "\n")
+os.chmod(path, 0o600)
+PY
+    systemctl restart shopzy-web
+    for attempt in {1..20}; do
+        if curl -fsS --max-time 3 http://127.0.0.1:8000/ > /dev/null; then
+            echo "HTTP-only session mode enabled on app EC2."
+            exit 0
+        fi
+        sleep 1
+    done
+    echo "Gunicorn did not become ready. Inspect sudo journalctl -u shopzy-web -n 80 --no-pager." >&2
+    exit 1
+fi
+
 # Apply application-code fixes on an installed EC2 without provisioning RDS again.
 if [[ "${1:-}" == "--update-code" ]]; then
     [[ -f "$ENV_FILE" && -x /opt/shopzy/venv/bin/python ]] || { echo "Install the application first." >&2; exit 1; }
