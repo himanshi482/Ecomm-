@@ -86,3 +86,23 @@ Keep `/etc/shopzy/shopzy.env` and all RDS, SMTP, admin, and GitHub credentials o
 **For Testing of application, First Create Customer Account --> Test all Features --> Create Vendor Account --> Login to Admin Account and approve the Vendor account.**
 
 See the [complete deployment runbook](DEPLOY.md), [three-tier deployment notes](deployment/three-tier/README.md), [app script](deploy/application_server.sh), and [web script](deploy/web_server.sh).
+
+
+Connect to RDS DB from app Ec2 Instance
+
+curl -fsSL https://truststore.pki.rds.amazonaws.com/global/global-bundle.pem \
+  -o rds-global-bundle.pem
+
+ubuntu@ip-10-0-7-87:~/Shopzy_Ecommerce_Three_Tier$ sudo grep DB_PASSWORD /etc/shopzy/shopzy.env
+DB_PASSWORD=315bd960853212e7872f123c12463e9157ab729b51b24e64
+
+ubuntu@ip-10-0-7-87:~/Shopzy_Ecommerce_Three_Tier$ mysql --host=shopzy-db-01.cluster-cujaqseuilp0.us-east-1.rds.amazonaws.com \
+      --port=3306 \
+      --user=shopzy_app \
+      --password \
+      --ssl-verify-server-cert \
+      --ssl-ca=./rds-global-bundle.pem \
+      ecommerce_db
+Enter password:
+Reading table information for completion of table and column names
+You can turn off this feature to get a quicker startup with -A
