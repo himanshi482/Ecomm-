@@ -103,6 +103,8 @@ ubuntu@ip-10-0-7-87:~/Shopzy_Ecommerce_Three_Tier$ mysql --host=shopzy-db-01.clu
       --ssl-verify-server-cert \
       --ssl-ca=./rds-global-bundle.pem \
       ecommerce_db
+
+      
 Enter password:
 Reading table information for completion of table and column names
 You can turn off this feature to get a quicker startup with -A
